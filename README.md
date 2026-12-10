@@ -41,7 +41,7 @@ MCCMS/
 ### 1. Create a Virtual Environment and Install Dependencies
 
 ```powershell
-cd "C:\Users\ZAID BILAL\source\repos\MCCMS"
+cd "pathtoyourMCCMS"
 
 python -m venv .venv
 
