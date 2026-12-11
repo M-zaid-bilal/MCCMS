@@ -1,0 +1,17 @@
+{% if invoices %}
+<table>
+  <tr><th>Invoice</th><th>Job no.</th><th>Date</th><th>Due</th><th class="num">Total (PKR)</th><th class="num">Balance (PKR)</th></tr>
+  {% for i in invoices %}
+  <tr>
+    <td>{{ i.doc_no }}</td>
+    <td>{{ i.job_no or '-' }}</td>
+    <td>{{ i.doc_date }}</td>
+    <td>{{ i.due_date or '-' }}</td>
+    <td class="num">{{ "{:,.2f}".format(i.grand_total) }}</td>
+    <td class="num">{% if i.outstanding_amount and i.outstanding_amount > 0 %}{{ "{:,.2f}".format(i.outstanding_amount) }}{% else %}<span class="pill">Paid</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No invoices yet.</p>
+{% endif %}

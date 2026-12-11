@@ -310,3 +310,17 @@ nav form.logout button {
   color: rgba(255, 255, 255, .78); border-radius: var(--radius-sm);
 }
 nav form.logout button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+
+/* client portal */
+.small-note { font-size: .85em; margin-top: 14px; text-align: center; }
+.progress-cell { min-width: 150px; }
+.progress { height: 8px; background: #eef1f5; border-radius: 99px; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.progress-cell small { color: var(--text-3); font-size: .78em; }
+.muted { color: var(--text-2); }
+th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.login-tabs { display: flex; gap: 4px; background: #eef1f5; border-radius: 10px; padding: 4px; margin: 0 0 18px; }
+.login-tabs a { flex: 1; text-align: center; padding: 8px 0; border-radius: 8px; color: var(--text-2); font-weight: 600; }
+.login-tabs a:hover { text-decoration: none; color: var(--text-1, #111); }
+.login-tabs a.active { background: #fff; color: var(--brand-800); box-shadow: 0 1px 3px rgba(16, 24, 40, .12); }
+.demo-head.demo-sub { margin-top: 14px; }

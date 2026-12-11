@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My shipments{% endblock %}
+
+{% block content %}
+<h1>Welcome, {{ session.portal_name }}</h1>
+<p class="muted">{{ session.portal_company }} &middot; your shipments with Maalbardaar Logistics</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="label">Open shipments</div><div class="value">{{ open_count }}</div>
+    <div class="sub">{{ shipments|length }} in total</div></div>
+  <div class="kpi money"><div class="label">Amount due</div>
+    <div class="value"><span class="unit">PKR</span>{{ "{:,.0f}".format(outstanding) }}</div>
+    <div class="sub">{{ invoices|selectattr('outstanding_amount')|list|length }} unpaid invoice(s)</div></div>
+</div>
+
+<h2>Shipments</h2>
+{% if shipments %}
+<table>
+  <tr><th>Job no.</th><th>Your reference</th><th>Type</th><th>ETA</th><th>Status</th><th>Progress</th></tr>
+  {% for s in shipments %}
+  <tr>
+    <td><a href="{{ url_for('portal.shipment', shipment_id=s.shipment_id) }}"><strong>{{ s.job_no }}</strong></a></td>
+    <td>{{ s.customer_reference_no or '-' }}</td>
+    <td>{{ s.direction }} &middot; {{ s.mode }}</td>
+    <td>{{ s.eta or '-' }}</td>
+    <td><span class="pill {{ 'muted' if s.closed_on }}">{{ s.status }}</span></td>
+    <td class="progress-cell"><div class="progress"><span style="width: {{ (100 * s.seq_no / s.last_seq)|round|int }}%"></span></div>
+      <small>Stage {{ s.seq_no }} of {{ s.last_seq }}</small></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">You have no shipments with us yet.</p>
+{% endif %}
+
+<h2>Invoices</h2>
+{% include "portal/_invoices.html" %}
+{% endblock %}

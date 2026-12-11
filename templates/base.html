@@ -41,6 +41,17 @@
     </span>
     <form method="post" action="{{ url_for('logout') }}" class="logout">{{ csrf_field() }}<button type="submit">Log out</button></form>
   </nav>
+  {% elif session.portal_party_id %}
+  <nav>
+    <a class="brand" href="{{ url_for('portal.home') }}"><span class="logo">MB</span>Client portal</a>
+    <a href="{{ url_for('portal.home') }}" class="{{ 'active' if bp == 'portal' }}">My shipments</a>
+    <span class="spacer"></span>
+    <span class="user">
+      <span class="avatar">{% for part in session.portal_name.replace('Dr. ', '').split()[:2] %}{{ part[0] }}{% endfor %}</span>
+      <span class="who">{{ session.portal_name }}<small>{{ session.portal_company }}</small></span>
+    </span>
+    <form method="post" action="{{ url_for('portal.logout') }}" class="logout">{{ csrf_field() }}<button type="submit">Log out</button></form>
+  </nav>
   {% endif %}
 
   <main>

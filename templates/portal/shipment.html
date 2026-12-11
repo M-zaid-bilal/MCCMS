@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ s.job_no }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('portal.home') }}">&larr; My shipments</a></p>
+<h1>{{ s.job_no }} <span class="pill {{ 'muted' if s.closed_on }}">{{ s.status }}</span></h1>
+
+<ol class="stages">
+  {% for st in stages %}
+    <li class="{% if st.seq_no < current.seq_no %}done{% elif st.seq_no == current.seq_no %}current{% endif %}">
+      {{ st.seq_no }}. {{ st.status }}
+    </li>
+  {% endfor %}
+</ol>
+
+<div class="cards">
+  <div class="card">
+    <h2>Shipment</h2>
+    <table>
+      <tr><th>Your reference</th><td>{{ s.customer_reference_no or '-' }}</td></tr>
+      <tr><th>Type</th><td>{{ s.direction }} &middot; {{ s.mode }}</td></tr>
+      <tr><th>Route</th><td>{{ s.origin_port or '-' }} &rarr; {{ s.dest_port or '-' }}</td></tr>
+      <tr><th>ETA</th><td>{{ s.eta or '-' }}</td></tr>
+      <tr><th>Arrived</th><td>{{ s.arrival_date or '-' }}</td></tr>
+      <tr><th>GD number</th><td>{{ s.gd_number or '-' }}</td></tr>
+      <tr><th>Your contact</th><td>{{ s.csm_name }}{% if s.csm_email %} &middot; <a href="mailto:{{ s.csm_email }}">{{ s.csm_email }}</a>{% endif %}</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Documents received</h2>
+    {% if docs %}
+    <table>
+      <tr><th>Document</th><th>Number</th><th>Received</th><th>Check</th></tr>
+      {% for d in docs %}
+      <tr><td>{{ d.doc_type }}</td><td>{{ d.doc_number }}</td><td>{{ d.received_on }}</td>
+        <td><span class="pill {{ 'muted' if d.review_status == 'Pending' }}">{{ d.review_status }}</span></td></tr>
+      {% endfor %}
+    </table>
+    {% if docs|selectattr('review_status', 'equalto', 'Discrepancy')|list %}
+      <p class="flash warn">A document has a discrepancy. Please contact {{ s.csm_name }}.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">No documents received yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<h2>Invoice</h2>
+{% include "portal/_invoices.html" %}
+{% endblock %}

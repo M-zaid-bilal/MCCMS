@@ -5,6 +5,10 @@
 <div class="login-wrap">
   <div class="login-card">
     <div class="logo">MB</div>
+    <div class="login-tabs">
+      <a href="{{ url_for('login') }}" class="{{ 'active' if request.blueprint != 'portal' }}">Staff</a>
+      <a href="{{ url_for('portal.login') }}" class="{{ 'active' if request.blueprint == 'portal' }}">Client</a>
+    </div>
     <h1>Maalbardaar Customs Clearance</h1>
     <p>Sign in with your work email. Your team decides which screens you can use.</p>
 
@@ -33,6 +37,19 @@
         </button>
       </form>
       {% endfor %}
+      {% if demo_clients %}
+      <div class="demo-head demo-sub">Clients (client portal)</div>
+      {% for c in demo_clients %}
+      <form method="post" action="{{ url_for('portal.demo_login') }}">{{ csrf_field() }}
+        <input type="hidden" name="contact_id" value="{{ c.contact_id }}">
+        <button type="submit" class="demo-user">
+          <span class="avatar">{% for part in c.contact_name.replace('Dr. ', '').split()[:2] %}{{ part[0] }}{% endfor %}</span>
+          <span class="who">{{ c.contact_name }}</span>
+          <span class="pill muted">{{ c.party_name }}</span>
+        </button>
+      </form>
+      {% endfor %}
+      {% endif %}
     </div>
     {% endif %}
   </div>

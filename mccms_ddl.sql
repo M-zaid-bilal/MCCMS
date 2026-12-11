@@ -107,6 +107,7 @@ CREATE TABLE contact (
   phone        varchar(20),
   email        varchar(120),
   is_primary   boolean NOT NULL DEFAULT false,
+  portal_password_hash varchar(255),          -- client portal login (salted hash); NULL = no portal access
   CHECK (phone IS NOT NULL OR email IS NOT NULL)
 );
 CREATE UNIQUE INDEX uq_contact_primary ON contact (party_id) WHERE is_primary;

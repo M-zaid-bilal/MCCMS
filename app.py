@@ -13,7 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import db
 import security
 from auth import login_required
-from routes import clearance, containers, customers, documents, invoices, payments, shipments
+from routes import clearance, containers, customers, documents, invoices, payments, portal, shipments
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-only-secret")
@@ -24,6 +24,7 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() in ("1", "true", "yes", "on")
 if DEMO_MODE:
     print(" * DEMO_MODE is ON: anyone can log in as any employee without a password.")
+app.config["DEMO_MODE"] = DEMO_MODE
 
 # Compared against when a login email is unknown (see login()).
 DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -43,6 +44,7 @@ app.register_blueprint(clearance.bp)
 app.register_blueprint(containers.bp)
 app.register_blueprint(invoices.bp)
 app.register_blueprint(payments.bp)
+app.register_blueprint(portal.bp)   # client portal, /portal
 
 
 @app.context_processor
@@ -52,6 +54,8 @@ def demo_context():
     if DEMO_MODE:
         data["demo_employees"] = db.query(
             "SELECT employee_id, full_name, team FROM employee WHERE is_active ORDER BY team, full_name")
+        if request.endpoint == "login":     # client portal logins, listed on the login page
+            data["demo_clients"] = db.query(portal.CONTACT_SQL + " WHERE ct.portal_password_hash IS NOT NULL ORDER BY p.party_name")
     return data
 
 

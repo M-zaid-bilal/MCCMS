@@ -10,6 +10,7 @@ SELECT set_config('mccms.employee_id', '1', true);
 
 -- Login passwords (for databases created before this column was added)
 ALTER TABLE employee ADD COLUMN IF NOT EXISTS password_hash varchar(255);
+ALTER TABLE contact ADD COLUMN IF NOT EXISTS portal_password_hash varchar(255);
 
 -- =====================================================================
 -- 1. BRANCHES & EMPLOYEES
@@ -149,6 +150,11 @@ JOIN (VALUES
   ('Khyber Auto Components Ltd',   'Zeeshan Haider','+92-345-6611882', 'z.haider@khyberauto.pk')
 ) AS c(pname, cname, phone, email) ON p.party_name = c.pname
 WHERE NOT EXISTS (SELECT 1 FROM contact ct WHERE ct.party_id = p.party_id AND ct.is_primary);
+
+-- Client portal: each customer's primary contact logs in with its email and the password Demo@1234
+UPDATE contact ct SET portal_password_hash = 'scrypt:32768:8:1$lKak6K2PIa8R4qo3$e0782e7a67276651f83613af42fdc8894ec9f2bf0a39583506204e398f0f50aab3738089d9ee15cdf963d643cf4932ee8d0fc5f566d21733c0136ddc6889e207'
+ WHERE ct.is_primary AND ct.email IS NOT NULL AND ct.portal_password_hash IS NULL
+   AND EXISTS (SELECT 1 FROM customer c WHERE c.party_id = ct.party_id);
 
 INSERT INTO address (party_id, address_type, line_1, line_2, city, country, is_primary)
 SELECT p.party_id, 'Billing', a.line_1, NULL, 'Karachi', 'Pakistan', true

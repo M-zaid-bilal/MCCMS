@@ -38,7 +38,7 @@ MCCMS/
 ├── forms.py            # Small helpers for reading HTML form fields
 ├── init_db.py          # Creates database (if missing) and executes mccms_ddl.sql
 ├── update_db.py        # Updates an existing database (password column, functions, procedures)
-├── set_password.py     # Sets or resets an employee's password
+├── set_password.py     # Sets or resets an employee's (or a client portal contact's) password
 ├── security.py         # CSRF tokens and the 5-attempt / 30-second login cool-off
 ├── mccms_ddl.sql       # Full DDL schema, constraints, triggers, views, stored procedures, reference data
 ├── requirements.txt    # Python packages (pip install -r requirements.txt)
@@ -52,6 +52,7 @@ MCCMS/
 │   ├── containers.py   #   gate-out and empty-return dates (Field)
 │   ├── invoices.py     #   raise, edit lines, submit, cancel
 │   ├── payments.py     #   record receipts and supplier payments
+│   ├── portal.py       #   client portal: customers see their own shipments and invoices
 │   └── customers.py    #   customers, contacts and addresses
 ├── static/
 │   └── style.css       # App theme (colours and spacing set once as CSS variables at the top)
@@ -129,6 +130,12 @@ python set_password.py ayesha.siddiq@maalbardaar.pk
 
 An employee with no password cannot log in (except in demo mode).
 
+The **client portal** ([/portal/login](http://127.0.0.1:5000/portal/login)) uses the same password, `Demo@1234`, for each customer's main contact, for example `t.mahmood@indusprecision.pk` (Indus Precision Textiles). To give a customer contact portal access, or reset it:
+
+```powershell
+python set_password.py --portal t.mahmood@indusprecision.pk
+```
+
 ### 5. Run the Application
 
 ```powershell
@@ -168,6 +175,10 @@ A shipment moves one step at a time through 10 stages with the **Next status** b
 
 Error messages shown in the browser come straight from these rules. Opening a screen or sending an action that your team may not use shows an **Insufficient permissions** page, for example *"Sorry, moving a shipment to "GD Filed" is only available to Operations or Management. You are logged in as Bilal Ahmed (CSM)."*
 
+### Client portal
+
+Customers log in at **/portal/login** with the email of one of their contacts. They see only their own shipments: the stage each one is at, key dates, which documents were received and whether they were verified, and their submitted invoices with the balance still due. They cannot change anything. Draft invoices and internal notes are not shown. A portal login cannot open any staff screen, and a customer who tries another customer's shipment gets *Not found*. Both login pages have **Staff | Client** tabs. In demo mode the login pages also list the customer contacts for one-click login.
+
 ### Updating an existing database
 
 `mccms_ddl.sql` is the single source of truth. If your database was created from an older copy of it, run:
@@ -176,7 +187,7 @@ Error messages shown in the browser come straight from these rules. Opening a sc
 python update_db.py
 ```
 
-This adds the `password_hash` column if it is missing, allows the `Accounts` team (and gives it stage 9, *Billed*), and re-creates every trigger function and stored procedure (`sp_advance_shipment`, `sp_raise_invoice`, `sp_record_payment`) from `mccms_ddl.sql`. It keeps your data and is safe to run again. Then run `seed_demo.sql` (step 4) to give the demo employees their password. If you see *procedure sp_advance_shipment does not exist* when pressing **Next status**, this is the fix. New tables or columns still need a fresh database (drop `mccms`, then steps 3 and 4).
+This adds the `password_hash` and `contact.portal_password_hash` columns if they are missing, allows the `Accounts` team (and gives it stage 9, *Billed*), and re-creates every trigger function and stored procedure (`sp_advance_shipment`, `sp_raise_invoice`, `sp_record_payment`) from `mccms_ddl.sql`. It keeps your data and is safe to run again. Then run `seed_demo.sql` (step 4) to give the demo employees and client contacts their password. If you see *procedure sp_advance_shipment does not exist* when pressing **Next status**, this is the fix. New tables or columns still need a fresh database (drop `mccms`, then steps 3 and 4).
 
 ## Team Git Workflow
 
