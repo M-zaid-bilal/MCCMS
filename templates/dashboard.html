@@ -87,7 +87,7 @@
       {% for c in containers_out %}
       <tr>
         <td><a href="{{ url_for('shipments.detail', shipment_id=c.shipment_id) }}">{{ c.job_no }}</a></td>
-        <td>{{ c.container_no }}</td><td>{{ c.days_out }}</td>
+        <td><a href="{{ url_for('containers.show', shipment_id=c.shipment_id) }}">{{ c.container_no }}</a></td><td>{{ c.days_out }}</td>
       </tr>
       {% endfor %}
     </table>

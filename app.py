@@ -9,7 +9,7 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 
 import db
 from auth import login_required
-from routes import clearance, customers, documents, invoices, payments, shipments
+from routes import clearance, containers, customers, documents, invoices, payments, shipments
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-only-secret")
@@ -22,6 +22,7 @@ app.register_blueprint(shipments.bp)
 app.register_blueprint(documents.bp)
 app.register_blueprint(customers.bp)
 app.register_blueprint(clearance.bp)
+app.register_blueprint(containers.bp)
 app.register_blueprint(invoices.bp)
 app.register_blueprint(payments.bp)
 
@@ -173,4 +174,4 @@ def dashboard():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)

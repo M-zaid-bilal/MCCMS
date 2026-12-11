@@ -82,6 +82,7 @@ FRIENDLY_MESSAGES = {
     "payment_amount_check": "The amount must be more than zero.",
     "doc_line_qty_check": "Quantity must be more than zero.",
     "doc_line_rate_check": "Rate cannot be negative.",
+    "container_check": "A container needs a gate-out date before it can be returned, and the return cannot be before the gate-out.",
     "document_header_doc_no_key": "That document number already exists. Please try again.",
 }
 
