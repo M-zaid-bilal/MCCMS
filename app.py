@@ -9,7 +9,7 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 
 import db
 from auth import login_required
-from routes import customers, documents, shipments
+from routes import clearance, customers, documents, invoices, payments, shipments
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-only-secret")
@@ -21,6 +21,9 @@ app.teardown_appcontext(db.close_conn)
 app.register_blueprint(shipments.bp)
 app.register_blueprint(documents.bp)
 app.register_blueprint(customers.bp)
+app.register_blueprint(clearance.bp)
+app.register_blueprint(invoices.bp)
+app.register_blueprint(payments.bp)
 
 
 @app.after_request
@@ -152,18 +155,18 @@ def dashboard():
             """)
 
     if team == "Management":
-        # money still to collect from customers (sales documents) and to pay out (everything else)
+        # money still to collect from customers (submitted sales documents) and to pay out (submitted purchase documents)
         data["receivables"] = db.query(
             """
             SELECT coalesce(sum(t.grand_total), 0) AS billed, coalesce(sum(t.outstanding_amount), 0) AS outstanding
               FROM v_document_totals t JOIN document_header h USING (doc_id)
-             WHERE h.doc_family = 'SALES' AND h.status <> 'Cancelled'
+             WHERE h.doc_family = 'SALES' AND h.status = 'Submitted'
             """, one=True)
         data["payables"] = db.query(
             """
             SELECT coalesce(sum(t.grand_total), 0) AS billed, coalesce(sum(t.outstanding_amount), 0) AS outstanding
               FROM v_document_totals t JOIN document_header h USING (doc_id)
-             WHERE h.doc_family <> 'SALES' AND h.status <> 'Cancelled'
+             WHERE h.doc_family <> 'SALES' AND h.status = 'Submitted'
             """, one=True)
 
     return render_template("dashboard.html", **data)

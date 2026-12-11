@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+
+{% block content %}
+<h1>Payments</h1>
+
+<h2>Documents waiting for payment</h2>
+<table>
+  <tr><th>Document</th><th>Type</th><th>Customer / supplier</th><th>Shipment</th>
+      <th>Total (PKR)</th><th>Outstanding (PKR)</th></tr>
+  {% for d in open_documents %}
+  <tr>
+    <td>{{ d.doc_no }}</td>
+    <td>{{ 'Customer owes us' if d.doc_family == 'SALES' else 'We owe supplier' }}</td>
+    <td>{{ d.party_name }}</td>
+    <td>{{ d.job_no or '' }}</td>
+    <td class="money">{{ "{:,.2f}".format(d.grand_total) }}</td>
+    <td class="money">{{ "{:,.2f}".format(d.outstanding_amount) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6">Nothing is waiting for payment.</td></tr>
+  {% endfor %}
+</table>
+
+{% if open_documents %}
+<form method="post" action="{{ url_for('payments.record_payment') }}" class="wide">
+  <fieldset>
+    <legend>Record a payment</legend>
+    <label for="doc_id">Document *</label>
+    <select name="doc_id" id="doc_id">
+      {% for d in open_documents %}
+      <option value="{{ d.doc_id }}" {{ 'selected' if d.doc_id == chosen }}>{{ d.doc_no }} &ndash; {{ d.party_name }} (outstanding {{ "{:,.2f}".format(d.outstanding_amount) }})</option>
+      {% endfor %}
+    </select>
+    <label for="method">Method *</label>
+    <select name="method" id="method">
+      {% for m in methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+    </select>
+    <label for="instrument_no">Instrument number (cheque, pay order, draft or PSID number)</label>
+    <input type="text" name="instrument_no" id="instrument_no" maxlength="40">
+    <label for="bank_account_id">Our bank account (not for cash)</label>
+    <select name="bank_account_id" id="bank_account_id">
+      <option value="">-- none (cash) --</option>
+      {% for b in banks %}<option value="{{ b.bank_account_id }}">{{ b.bank_name }} {{ b.account_no }}</option>{% endfor %}
+    </select>
+    <label for="amount">Amount (PKR) *</label>
+    <input type="text" name="amount" id="amount">
+    <label for="paid_on">Paid on *</label>
+    <input type="date" name="paid_on" id="paid_on" value="{{ today }}">
+    <button type="submit">Record payment</button>
+  </fieldset>
+</form>
+{% endif %}
+
+<h2>Payment history</h2>
+<table>
+  <tr><th>Date</th><th>Kind</th><th>Customer / supplier</th><th>Document</th><th>Method</th>
+      <th>Instrument</th><th>Bank</th><th>Amount (PKR)</th></tr>
+  {% for p in history %}
+  <tr>
+    <td>{{ p.paid_on }}</td>
+    <td>{{ 'Received' if p.payment_kind == 'Receipt' else 'Paid out' }}</td>
+    <td>{{ p.party_name }}</td>
+    <td>{{ p.documents or '' }}</td>
+    <td>{{ p.method }}</td>
+    <td>{{ p.instrument_no or '' }}</td>
+    <td>{{ p.bank_name or '' }}</td>
+    <td class="money">{{ "{:,.2f}".format(p.amount) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">No payments recorded yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

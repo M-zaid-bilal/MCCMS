@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+
+{% block content %}
+<h1>Invoices</h1>
+
+<form method="get" class="filters">
+  <input type="text" name="q" value="{{ q }}" placeholder="Invoice, job or customer">
+  <select name="status">
+    <option value="">All statuses</option>
+    {% for st in ['Draft', 'Submitted', 'Cancelled'] %}
+    <option value="{{ st }}" {{ 'selected' if st == status }}>{{ st }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+<table>
+  <tr><th>Invoice</th><th>Date</th><th>Shipment</th><th>Customer</th><th>Status</th>
+      <th>Total (PKR)</th><th>Outstanding (PKR)</th></tr>
+  {% for i in invoices %}
+  <tr>
+    <td><a href="{{ url_for('invoices.detail', doc_id=i.doc_id) }}">{{ i.doc_no }}</a></td>
+    <td>{{ i.doc_date }}</td>
+    <td><a href="{{ url_for('shipments.detail', shipment_id=i.shipment_id) }}">{{ i.job_no }}</a></td>
+    <td>{{ i.customer }}</td>
+    <td>{{ i.status }}</td>
+    <td class="money">{{ "{:,.2f}".format(i.total) }}</td>
+    <td class="money">{% if i.status == 'Submitted' %}{{ "{:,.2f}".format(i.outstanding) }}{% else %}-{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7">No invoices match.</td></tr>
+  {% endfor %}
+</table>
+
+<form method="post" action="{{ url_for('invoices.raise_invoice') }}" class="wide">
+  <fieldset>
+    <legend>Raise an invoice</legend>
+    {% if billable %}
+    <p><small>Shipments at Gate Out / Arrived at Destination (or later) that have no invoice yet (rule BR16).</small></p>
+    <label for="shipment_id">Shipment *</label>
+    <select name="shipment_id" id="shipment_id">
+      {% for s in billable %}<option value="{{ s.shipment_id }}">{{ s.job_no }} &ndash; {{ s.customer }} ({{ s.status }})</option>{% endfor %}
+    </select>
+    <button type="submit">Raise invoice</button>
+    {% else %}
+    <p>No shipment is waiting for an invoice. A shipment can be billed from Gate Out (import) or Arrived at
+       Destination (export), and only has one live invoice; cancel an invoice to raise it again.</p>
+    {% endif %}
+  </fieldset>
+</form>
+{% endblock %}

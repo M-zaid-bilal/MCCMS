@@ -53,7 +53,8 @@ def detail(shipment_id):
                o.load_type, o.vessel_name, o.voyage_no, sl.party_name AS shipping_line,
                a.flight_no, al.party_name AS airline,
                v.chargeable_qty, v.charge_unit, v.containers,
-               (SELECT count(*) FROM shipment_document d WHERE d.shipment_id = s.shipment_id) AS doc_count
+               (SELECT count(*) FROM shipment_document d WHERE d.shipment_id = s.shipment_id) AS doc_count,
+               inv.doc_id AS invoice_id, inv.doc_no AS invoice_no, inv.status AS invoice_status
           FROM shipment s
           JOIN contract k ON k.contract_id = s.contract_id
           JOIN party p    ON p.party_id = k.customer_id
@@ -67,6 +68,8 @@ def detail(shipment_id):
           LEFT JOIN air_shipment a ON a.shipment_id = s.shipment_id
           LEFT JOIN party al ON al.party_id = a.airline_id
           LEFT JOIN v_shipment_chargeable v ON v.shipment_id = s.shipment_id
+          LEFT JOIN document_header inv ON inv.shipment_id = s.shipment_id
+                AND inv.doc_type = 'SALES_INVOICE' AND inv.status <> 'Cancelled'
          WHERE s.shipment_id = %s
         """, (shipment_id,), one=True)
     if shipment is None:

@@ -73,6 +73,16 @@ FRIENDLY_MESSAGES = {
     "shipment_document_check2": "The received date cannot be before the issue date.",
     "shipment_document_shipment_id_doc_type_doc_number_key":
         "That document (same type and number) is already recorded for this shipment.",
+    "shipment_gd_number_key": "That GD number is already used by another shipment.",
+    "shipment_check4": "An import GD number needs a Bill of Entry number.",
+    "purchase_delivery_order_do_number_key": "That delivery order number is already recorded.",
+    "purchase_delivery_order_check": "The received date cannot be before the issue date.",
+    "payment_check": "Cash has no bank account; every other payment method needs one.",
+    "payment_check1": "Cheques, pay orders, demand drafts and PSID payments need an instrument number.",
+    "payment_amount_check": "The amount must be more than zero.",
+    "doc_line_qty_check": "Quantity must be more than zero.",
+    "doc_line_rate_check": "Rate cannot be negative.",
+    "document_header_doc_no_key": "That document number already exists. Please try again.",
 }
 
 

@@ -680,7 +680,7 @@ END $$;
 CREATE TRIGGER shipment_open BEFORE INSERT OR UPDATE OF contract_id, origin_port_id, dest_port_id, mode
   ON shipment FOR EACH ROW EXECUTE FUNCTION trg_shipment_open();
 
--- BR6, BR9, BR12, gate-out and DO gates on status changes
+-- BR6, BR9, BR12, BR16 (Billed needs a submitted invoice), gate-out and DO gates on status changes
 CREATE FUNCTION trg_shipment_status() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE new_seq int; old_seq int; n int;
 BEGIN
@@ -706,6 +706,10 @@ BEGIN
   ELSIF NEW.status IN ('Gate Out', 'Arrived at Destination') AND EXISTS (
         SELECT 1 FROM container WHERE shipment_id = NEW.shipment_id AND gate_out_date IS NULL) THEN
     RAISE EXCEPTION 'Every container needs a gate-out date';
+  ELSIF NEW.status = 'Billed' AND NOT EXISTS (                         -- BR16: no bill, no Billed
+        SELECT 1 FROM document_header
+         WHERE shipment_id = NEW.shipment_id AND doc_type = 'SALES_INVOICE' AND status = 'Submitted') THEN
+    RAISE EXCEPTION 'BR16: raise and submit the sales invoice before moving to Billed';
   ELSIF NEW.status = 'Closed' AND EXISTS (                             -- BR12
         SELECT 1 FROM container WHERE shipment_id = NEW.shipment_id AND empty_return_date IS NULL) THEN
     RAISE EXCEPTION 'BR12: containers still unreturned';
@@ -1066,8 +1070,8 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Document % does not exist', p_doc_id;
   END IF;
-  IF v_doc.status = 'Cancelled' THEN
-    RAISE EXCEPTION 'A cancelled document cannot be paid';
+  IF v_doc.status <> 'Submitted' THEN
+    RAISE EXCEPTION 'Only a submitted document can be paid (this one is %)', v_doc.status;
   END IF;
   IF v_doc.party_id IS NULL THEN
     RAISE EXCEPTION 'This document has no customer or supplier to pay';

@@ -53,3 +53,7 @@ label.check { display: inline; font-weight: normal; margin-left: 8px; }
 .card { background: #fff; border: 1px solid #ccc; padding: 4px 16px 12px; flex: 1; min-width: 260px; }
 .card .big { font-size: 1.6em; font-weight: bold; }
 .stages-table td.count { text-align: right; width: 70px; }
+
+/* clearance, invoices, payments */
+td.money { text-align: right; white-space: nowrap; }
+h1 small { font-weight: normal; color: #555; }

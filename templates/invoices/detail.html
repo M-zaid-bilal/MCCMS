@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ inv.doc_no }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('invoices.list_invoices') }}">&larr; All invoices</a></p>
+<h1>Invoice {{ inv.doc_no }} <small>({{ inv.status }})</small></h1>
+
+<table class="details">
+  <tr><th>Customer</th><td>{{ inv.customer }}</td>
+      <th>Shipment</th><td><a href="{{ url_for('shipments.detail', shipment_id=inv.shipment_id) }}">{{ inv.job_no }}</a> ({{ inv.shipment_status }})</td></tr>
+  <tr><th>Invoice date</th><td>{{ inv.doc_date }}</td>
+      <th>Due date</th><td>{{ inv.due_date or '' }}{% if inv.payment_terms_days is not none %} ({{ inv.payment_terms_days }} days){% endif %}</td></tr>
+</table>
+
+<h2>Lines</h2>
+<table>
+  <tr><th>#</th><th>Item</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Tax</th><th>Total</th>
+      {% if inv.status == 'Draft' %}<th></th>{% endif %}</tr>
+  {% for l in lines %}
+  <tr>
+    <td>{{ l.line_no }}</td>
+    <td>{{ l.item_name }}</td>
+    <td>{{ l.description }}</td>
+    <td class="money">{{ l.qty|round(3) }} {{ l.uom }}</td>
+    <td class="money">{{ "{:,.2f}".format(l.rate) }}</td>
+    <td class="money">{{ "{:,.2f}".format(l.amount) }}</td>
+    <td class="money">{{ "{:,.2f}".format(l.tax_amount) }}</td>
+    <td class="money">{{ "{:,.2f}".format(l.total) }}</td>
+    {% if inv.status == 'Draft' %}
+    <td>
+      <form method="post" class="inline" action="{{ url_for('invoices.delete_line', doc_id=inv.doc_id, line_id=l.line_id) }}">
+        <button type="submit" class="danger small">Remove</button>
+      </form>
+    </td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="9">No lines yet.</td></tr>
+  {% endfor %}
+  <tr><th colspan="5">Totals (PKR)</th>
+      <td class="money">{{ "{:,.2f}".format(inv.subtotal) }}</td>
+      <td class="money">{{ "{:,.2f}".format(inv.tax_total) }}</td>
+      <td class="money"><strong>{{ "{:,.2f}".format(inv.grand_total) }}</strong></td>
+      {% if inv.status == 'Draft' %}<td></td>{% endif %}</tr>
+</table>
+{% if inv.status != 'Draft' %}
+<p>Received so far: <strong>PKR {{ "{:,.2f}".format(paid) }}</strong>.
+   {% if inv.status == 'Submitted' %}Still to collect: <strong>PKR {{ "{:,.2f}".format(inv.outstanding) }}</strong>.{% endif %}</p>
+{% endif %}
+
+{% if inv.status == 'Draft' %}
+<form method="post" action="{{ url_for('invoices.add_line', doc_id=inv.doc_id) }}" class="wide">
+  <fieldset>
+    <legend>Add line</legend>
+    <p><small>Tax and the supplier paid come from the item's defaults.</small></p>
+    <label for="item_id">Item *</label>
+    <select name="item_id" id="item_id">
+      {% for i in items %}<option value="{{ i.item_id }}">{{ i.item_name }}</option>{% endfor %}
+    </select>
+    <label for="description">Description (optional)</label>
+    <input type="text" name="description" id="description" maxlength="255">
+    <label for="qty">Quantity *</label>
+    <input type="text" name="qty" id="qty" value="1">
+    <label for="rate">Rate (PKR) *</label>
+    <input type="text" name="rate" id="rate">
+    <button type="submit">Add line</button>
+  </fieldset>
+</form>
+<div class="actions">
+  <form method="post" class="inline" action="{{ url_for('invoices.submit', doc_id=inv.doc_id) }}">
+    <button type="submit" onclick="return confirm('Submit this invoice? Its lines can no longer be changed.')">Submit invoice</button>
+  </form>
+</div>
+{% elif inv.status == 'Submitted' %}
+<div class="actions">
+  <a class="button" href="{{ url_for('payments.list_payments', doc_id=inv.doc_id) }}">Record payment</a>
+</div>
+{% endif %}
+
+{% if payments %}
+<h2>Payments received</h2>
+<table>
+  <tr><th>Date</th><th>Method</th><th>Instrument no.</th><th>Bank account</th><th>Amount (PKR)</th></tr>
+  {% for p in payments %}
+  <tr><td>{{ p.paid_on }}</td><td>{{ p.method }}</td><td>{{ p.instrument_no or '' }}</td>
+      <td>{{ p.bank_name or '' }}</td><td class="money">{{ "{:,.2f}".format(p.amount) }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if inv.status != 'Cancelled' %}
+<div class="actions">
+  <form method="post" class="inline" action="{{ url_for('invoices.cancel', doc_id=inv.doc_id) }}">
+    <button type="submit" class="danger small" onclick="return confirm('Cancel this invoice?')">Cancel invoice</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Customs {{ s.job_no }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('shipments.detail', shipment_id=s.shipment_id) }}">&larr; Back to shipment {{ s.job_no }}</a></p>
+<h1>Customs &amp; delivery order &ndash; {{ s.job_no }}</h1>
+<p>Status: <strong>{{ s.status }}</strong> (stage {{ s.seq_no }} of 10)</p>
+
+{% if not is_open %}
+<p class="flash error">The forms below are open from stage 4 ({{ first_stage }}) to stage 7 ({{ last_stage }}).
+   This shipment is at stage {{ s.seq_no }}, so the details are shown for reading only.</p>
+{% elif not can_edit %}
+<p><small>Only Operations and Management can change these details.</small></p>
+{% endif %}
+
+<h2>GD number and Bill of Entry</h2>
+<p><small>Rule BR9: the shipment cannot move to "GD Filed" until the GD number is recorded.</small></p>
+<table class="details">
+  <tr><th>GD number</th><td>{{ s.gd_number or 'not recorded' }}</td>
+      <th>Bill of Entry no.</th><td>{{ s.be_no or '' }}</td>
+      <th>BE date</th><td>{{ s.be_date or '' }}</td></tr>
+</table>
+{% if is_open and can_edit %}
+<form method="post" action="{{ url_for('clearance.save_gd', shipment_id=s.shipment_id) }}" class="wide">
+  <fieldset>
+    <legend>{{ 'Change' if s.gd_number else 'Record' }} GD number</legend>
+    <label for="gd_number">GD number *</label>
+    <input type="text" name="gd_number" id="gd_number" maxlength="30" value="{{ s.gd_number or '' }}">
+    <label for="be_no">Bill of Entry number{{ ' *' if s.direction == 'Import' else ' (not needed for exports)' }}</label>
+    <input type="text" name="be_no" id="be_no" maxlength="30" value="{{ s.be_no or '' }}">
+    <label for="be_date">Bill of Entry date</label>
+    <input type="date" name="be_date" id="be_date" value="{{ s.be_date or '' }}">
+    <button type="submit">Save GD number</button>
+  </fieldset>
+</form>
+{% endif %}
+
+<h2>Delivery order (from the shipping line or airline)</h2>
+<p><small>The shipment cannot move to "DO Obtained" until a delivery order has a received date.</small></p>
+<table>
+  <tr><th>Document</th><th>DO number</th><th>Issued by</th><th>Issued</th><th>Received</th>
+      <th>Charge incl. tax</th><th>Still to pay</th>{% if is_open and can_edit %}<th>Action</th>{% endif %}</tr>
+  {% for d in dos %}
+  <tr>
+    <td>{{ d.doc_no }}</td>
+    <td>{{ d.do_number }}</td>
+    <td>{{ d.issued_by }}</td>
+    <td>{{ d.issued_on }}</td>
+    <td>{% if d.received_on %}{{ d.received_on }}{% else %}<span class="status pending">not yet</span>{% endif %}</td>
+    <td class="money">{% if d.grand_total is not none %}{{ "{:,.2f}".format(d.grand_total) }}{% else %}-{% endif %}</td>
+    <td class="money">{% if d.outstanding_amount is not none %}{{ "{:,.2f}".format(d.outstanding_amount) }}{% else %}-{% endif %}</td>
+    {% if is_open and can_edit %}
+    <td>
+      <form method="post" class="inline" action="{{ url_for('clearance.mark_received', shipment_id=s.shipment_id, doc_id=d.doc_id) }}">
+        <input type="date" name="received_on" value="{{ d.received_on or today }}" class="narrow">
+        <button type="submit" class="small">{{ 'Change received date' if d.received_on else 'Mark received' }}</button>
+      </form>
+    </td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="8">No delivery order recorded yet.</td></tr>
+  {% endfor %}
+</table>
+
+{% if is_open and can_edit %}
+<form method="post" action="{{ url_for('clearance.add_delivery_order', shipment_id=s.shipment_id) }}" class="wide">
+  <fieldset>
+    <legend>Record delivery order</legend>
+    <label for="issued_by">Issued by *</label>
+    <select name="issued_by" id="issued_by">
+      {% for p in issuers %}<option value="{{ p.party_id }}" {{ 'selected' if p.party_id == s.carrier_id }}>{{ p.party_name }}</option>{% endfor %}
+    </select>
+    <label for="do_number">DO number *</label>
+    <input type="text" name="do_number" id="do_number" maxlength="40">
+    <label for="issued_on">Issued on *</label>
+    <input type="date" name="issued_on" id="issued_on" value="{{ today }}">
+    <label for="received_on">Received on (leave empty if it has not arrived)</label>
+    <input type="date" name="received_on" id="received_on">
+    <label for="fee">Charge in PKR before tax (optional; becomes an amount we owe the shipping line)</label>
+    <input type="text" name="fee" id="fee" placeholder="e.g. 25000">
+    <button type="submit">Save delivery order</button>
+  </fieldset>
+</form>
+{% endif %}
+{% endblock %}

@@ -14,7 +14,21 @@
   {% endfor %}
 </ol>
 
-<p class="actions"><a class="button" href="{{ url_for('documents.list_documents', shipment_id=s.shipment_id) }}">Documents ({{ s.doc_count }})</a></p>
+<div class="actions">
+  <a class="button" href="{{ url_for('documents.list_documents', shipment_id=s.shipment_id) }}">Documents ({{ s.doc_count }})</a>
+  <a class="button" href="{{ url_for('clearance.show', shipment_id=s.shipment_id) }}">Customs &amp; delivery order</a>
+  {% if session.team in ('CSM', 'Management') %}
+    {% if s.invoice_id %}
+      <a class="button" href="{{ url_for('invoices.detail', doc_id=s.invoice_id) }}">Invoice {{ s.invoice_no }} ({{ s.invoice_status }})</a>
+    {% elif current.seq_no >= 8 %}
+      {# stage 8 = Gate Out (import) / Arrived at Destination (export): the earliest stage that can be billed (BR16) #}
+      <form method="post" class="inline" action="{{ url_for('invoices.raise_invoice') }}">
+        <input type="hidden" name="shipment_id" value="{{ s.shipment_id }}">
+        <button type="submit">Raise invoice</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
 
 {# Next status button #}
 <div class="box">
