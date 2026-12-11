@@ -23,9 +23,18 @@ app.register_blueprint(shipments.bp)
 
 @app.after_request
 def save_changes(response):
-    """Commit the request's database changes, unless the request failed."""
+    """Commit the request's database changes, unless the request failed.
+
+    Some rules (e.g. BR10: an FCL shipment needs a container) are checked only at
+    commit time, so the commit itself can fail. Show that as a message too.
+    """
     if response.status_code < 400 and "db" in g:
-        db.commit()
+        try:
+            db.commit()
+        except psycopg2.Error as error:
+            db.rollback()
+            flash(db.error_message(error), "error")
+            return redirect(request.referrer or url_for("dashboard"))
     return response
 
 
@@ -38,7 +47,7 @@ def database_error(error):
     and sends them back to the page they came from.
     """
     db.rollback()
-    flash(error.diag.message_primary or str(error), "error")
+    flash(db.error_message(error), "error")
     return redirect(request.referrer or url_for("dashboard"))
 
 

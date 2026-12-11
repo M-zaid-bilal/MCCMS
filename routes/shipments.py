@@ -1,8 +1,9 @@
-"""Shipment screens: list, detail, and the "Next status" action."""
+"""Shipment screens: list, detail, new shipment, and the "Next status" action."""
+import psycopg2
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import db
-from auth import login_required
+from auth import login_required, team_required
 
 bp = Blueprint("shipments", __name__, url_prefix="/shipments")
 
@@ -102,4 +103,140 @@ def advance(shipment_id):
     db.execute("CALL sp_advance_shipment(%s, %s)", (shipment_id, session["employee_id"]))
     new_status = db.query("SELECT status FROM shipment WHERE shipment_id = %s", (shipment_id,), one=True)
     flash("Status moved to %s." % new_status["status"], "ok")
+    return redirect(url_for("shipments.detail", shipment_id=shipment_id))
+
+
+# ---------------------------------------------------------------- new shipment
+def blank_to_none(value):
+    """Empty form fields arrive as '' - the database needs NULL instead."""
+    value = (value or "").strip()
+    return value or None
+
+
+def new_shipment_lookups():
+    """The drop-down lists for the New shipment form."""
+    return {
+        # contracts that can open a shipment today for an Active customer (BR4 re-checks this)
+        "contracts": db.query(
+            """
+            SELECT k.contract_id, p.party_name, k.billing_basis, k.end_date
+              FROM contract k
+              JOIN customer c ON c.party_id = k.customer_id
+              JOIN party p    ON p.party_id = k.customer_id
+             WHERE k.status = 'Active' AND c.status = 'Active'
+               AND current_date BETWEEN k.start_date AND k.end_date
+             ORDER BY p.party_name
+            """),
+        "csms": db.query(
+            "SELECT employee_id, full_name FROM employee WHERE team = 'CSM' AND is_active ORDER BY full_name"),
+        "branches": db.query("SELECT branch_id, branch_name FROM branch ORDER BY branch_name"),
+        "incoterms": db.query("SELECT incoterm_code, description FROM incoterm ORDER BY incoterm_code"),
+        "ports": db.query("SELECT port_id, port_code, port_name, port_kind FROM port ORDER BY port_name"),
+        "agents": db.query(
+            "SELECT party_id, party_name FROM supplier JOIN party USING (party_id) "
+            "WHERE supplier_type = 'Clearing Agent' ORDER BY party_name"),
+        "airlines": db.query(
+            "SELECT party_id, party_name FROM supplier JOIN party USING (party_id) "
+            "WHERE supplier_type = 'Airline' ORDER BY party_name"),
+        "shipping_lines": db.query(
+            "SELECT party_id, party_name FROM shipping_line JOIN party USING (party_id) ORDER BY party_name"),
+        "container_types": db.query(
+            "SELECT container_type_code, description FROM container_type ORDER BY container_type_code"),
+    }
+
+
+def show_new_shipment_form(form):
+    """Render the form. `form` holds earlier input so nothing is lost after an error."""
+    default_branch = db.query("SELECT branch_id FROM employee WHERE employee_id = %s",
+                              (session["employee_id"],), one=True)["branch_id"]
+    return render_template("shipments/new.html", f=form, default_branch=default_branch,
+                           **new_shipment_lookups())
+
+
+@bp.route("/new", methods=["GET", "POST"])
+@team_required("CSM", "Management")
+def new_shipment():
+    """Screen: New shipment. CREATE.
+
+    Writes one row to shipment plus its mode subtype rows (air_shipment, or ocean_shipment and
+    then fcl_shipment / lcl_shipment) in a single transaction. Triggers check the rules:
+    BR4 (active contract and customer), BR19 (port kind matches mode), BR10 (FCL needs a
+    container, checked at commit) and the LCL size limits.
+    """
+    if request.method == "GET":
+        return show_new_shipment_form({})
+
+    f = request.form
+    mode, load_type = f.get("mode"), f.get("load_type")
+
+    # required fields depend on mode and load type
+    required = {"contract_id": "contract", "csm_id": "CSM", "branch_id": "branch",
+                "direction": "direction", "mode": "mode"}
+    if mode == "Ocean":
+        required.update({"load_type": "load type", "shipping_line_id": "shipping line"})
+    if mode == "Ocean" and load_type == "FCL":
+        required.update({"container_no": "container number", "container_type_code": "container type",
+                         "seal_no": "seal number", "tare_weight_kg": "container tare weight",
+                         "cargo_weight_kg": "container cargo weight"})
+    missing = [label for name, label in required.items() if not blank_to_none(f.get(name))]
+    if missing:
+        flash("Please fill in: " + ", ".join(missing) + ".", "error")
+        return show_new_shipment_form(f)
+
+    try:
+        # next job number: R-13474, R-13475, ... (the UNIQUE constraint on job_no guards against a clash)
+        job_no = db.query(
+            "SELECT 'R-' || (coalesce(max(substring(job_no from 3)::int), 13473) + 1) AS job_no "
+            "FROM shipment WHERE job_no ~ '^R-[0-9]+$'", one=True)["job_no"]
+
+        shipment = db.execute(
+            """
+            INSERT INTO shipment (job_no, contract_id, csm_id, branch_id, customer_reference_no,
+                   shipment_order_no, direction, mode, incoterm_code, payment_mode, origin_port_id,
+                   dest_port_id, clearing_agent_id, eta, total_packages, package_type,
+                   gross_weight_kg, net_weight_kg, volume_cbm)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING shipment_id
+            """,
+            (job_no, f["contract_id"], f["csm_id"], f["branch_id"],
+             blank_to_none(f.get("customer_reference_no")), blank_to_none(f.get("shipment_order_no")),
+             f["direction"], mode, blank_to_none(f.get("incoterm_code")), blank_to_none(f.get("payment_mode")),
+             blank_to_none(f.get("origin_port_id")), blank_to_none(f.get("dest_port_id")),
+             blank_to_none(f.get("clearing_agent_id")), blank_to_none(f.get("eta")),
+             blank_to_none(f.get("total_packages")), blank_to_none(f.get("package_type")),
+             blank_to_none(f.get("gross_weight_kg")), blank_to_none(f.get("net_weight_kg")),
+             blank_to_none(f.get("volume_cbm"))))
+        shipment_id = shipment["shipment_id"]
+
+        if mode == "Air":
+            db.execute("INSERT INTO air_shipment (shipment_id, airline_id, flight_no) VALUES (%s, %s, %s)",
+                       (shipment_id, blank_to_none(f.get("airline_id")), blank_to_none(f.get("flight_no"))))
+        else:
+            db.execute(
+                "INSERT INTO ocean_shipment (shipment_id, load_type, shipping_line_id, vessel_name, voyage_no) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (shipment_id, load_type, f["shipping_line_id"],
+                 blank_to_none(f.get("vessel_name")), blank_to_none(f.get("voyage_no"))))
+            if load_type == "FCL":
+                db.execute("INSERT INTO fcl_shipment (shipment_id, detention_free_days) VALUES (%s, %s)",
+                           (shipment_id, blank_to_none(f.get("detention_free_days")) or 0))
+                db.execute(
+                    "INSERT INTO container (shipment_id, container_no, container_type_code, owner_party_id, "
+                    "seal_no, tare_weight_kg, cargo_weight_kg, cargo_volume_cbm) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (shipment_id, f["container_no"].strip().upper(), f["container_type_code"],
+                     f["shipping_line_id"], f["seal_no"].strip(), f["tare_weight_kg"], f["cargo_weight_kg"],
+                     blank_to_none(f.get("cargo_volume_cbm"))))
+            else:
+                db.execute("INSERT INTO lcl_shipment (shipment_id, hbl_no) VALUES (%s, %s)",
+                           (shipment_id, blank_to_none(f.get("hbl_no"))))
+
+        db.commit()          # deferred rules such as BR10 are checked here
+    except psycopg2.Error as error:
+        # keep what the user typed and show the rule that was broken
+        db.rollback()
+        flash(db.error_message(error), "error")
+        return show_new_shipment_form(f)
+
+    flash("Shipment %s opened." % job_no, "ok")
     return redirect(url_for("shipments.detail", shipment_id=shipment_id))

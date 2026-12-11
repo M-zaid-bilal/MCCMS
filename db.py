@@ -56,6 +56,24 @@ def execute(sql, params=()):
     return row
 
 
+# Plain-English text for constraint names that users are likely to hit.
+# Messages raised by our own triggers (BR4, BR6 ...) are already readable and pass through unchanged.
+FRIENDLY_MESSAGES = {
+    "shipment_check": "Net weight cannot be more than gross weight.",
+    "shipment_check1": "Origin and destination ports must be different.",
+    "shipment_contract_id_fkey": "That contract does not exist.",
+    "shipment_job_no_key": "That job number already exists. Please try again.",
+    "container_container_no_check": "Container number must be 3 letters, then U, J or Z, then 7 digits (e.g. MSKU1234567).",
+    "uq_one_bill_per_shipment": "This shipment already has a bill.",
+}
+
+
+def error_message(error):
+    """Text to show the user for a psycopg2 error."""
+    return (FRIENDLY_MESSAGES.get(error.diag.constraint_name)
+            or error.diag.message_primary or str(error))
+
+
 def commit():
     get_conn().commit()
 

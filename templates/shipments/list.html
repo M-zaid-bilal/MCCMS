@@ -4,6 +4,10 @@
 {% block content %}
 <h1>Shipments</h1>
 
+{% if session.team in ('CSM', 'Management') %}
+  <p class="actions"><a class="button" href="{{ url_for('shipments.new_shipment') }}">+ New shipment</a></p>
+{% endif %}
+
 <form method="get" class="filters">
   <input type="text" name="q" value="{{ q }}" placeholder="Job no. or customer">
   <select name="status">

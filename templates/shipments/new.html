@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}New shipment{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('shipments.list_shipments') }}">&larr; All shipments</a></p>
+<h1>New shipment</h1>
+<p>The job number (R-xxxxx) is given automatically when you save.</p>
+
+<form method="post" class="wide">
+
+  <fieldset>
+    <legend>Contract and ownership</legend>
+    <label for="contract_id">Contract (customer) *</label>
+    <select name="contract_id" id="contract_id">
+      <option value="">-- choose --</option>
+      {% for c in contracts %}
+        <option value="{{ c.contract_id }}" {% if f.get('contract_id') == c.contract_id|string %}selected{% endif %}>
+          {{ c.party_name }} &ndash; {{ c.billing_basis }}, valid to {{ c.end_date }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="csm_id">Responsible CSM *</label>
+    <select name="csm_id" id="csm_id">
+      {% for e in csms %}
+        {% set chosen = f.get('csm_id', session.employee_id|string) %}
+        <option value="{{ e.employee_id }}" {% if chosen == e.employee_id|string %}selected{% endif %}>{{ e.full_name }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="branch_id">Branch *</label>
+    <select name="branch_id" id="branch_id">
+      {% for b in branches %}
+        {% set chosen = f.get('branch_id', default_branch|string) %}
+        <option value="{{ b.branch_id }}" {% if chosen == b.branch_id|string %}selected{% endif %}>{{ b.branch_name }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="clearing_agent_id">Customs clearing agent</label>
+    <select name="clearing_agent_id" id="clearing_agent_id">
+      <option value="">-- none yet --</option>
+      {% for a in agents %}
+        <option value="{{ a.party_id }}" {% if f.get('clearing_agent_id') == a.party_id|string %}selected{% endif %}>{{ a.party_name }}</option>
+      {% endfor %}
+    </select>
+  </fieldset>
+
+  <fieldset>
+    <legend>Route</legend>
+    <label for="direction">Direction *</label>
+    <select name="direction" id="direction">
+      <option value="Import" {% if f.get('direction') == 'Import' %}selected{% endif %}>Import</option>
+      <option value="Export" {% if f.get('direction') == 'Export' %}selected{% endif %}>Export</option>
+    </select>
+
+    <label for="mode">Mode *</label>
+    <select name="mode" id="mode" onchange="updateSections()">
+      <option value="">-- choose --</option>
+      <option value="Ocean" {% if f.get('mode') == 'Ocean' %}selected{% endif %}>Ocean</option>
+      <option value="Air" {% if f.get('mode') == 'Air' %}selected{% endif %}>Air</option>
+    </select>
+
+    <label for="origin_port_id">Origin port</label>
+    <select name="origin_port_id" id="origin_port_id">
+      <option value="">--</option>
+      {% for p in ports %}
+        <option value="{{ p.port_id }}" {% if f.get('origin_port_id') == p.port_id|string %}selected{% endif %}>{{ p.port_name }} ({{ p.port_code }}, {{ p.port_kind }})</option>
+      {% endfor %}
+    </select>
+
+    <label for="dest_port_id">Destination port</label>
+    <select name="dest_port_id" id="dest_port_id">
+      <option value="">--</option>
+      {% for p in ports %}
+        <option value="{{ p.port_id }}" {% if f.get('dest_port_id') == p.port_id|string %}selected{% endif %}>{{ p.port_name }} ({{ p.port_code }}, {{ p.port_kind }})</option>
+      {% endfor %}
+    </select>
+
+    <label for="eta">ETA</label>
+    <input type="date" name="eta" id="eta" value="{{ f.get('eta', '') }}">
+
+    <label for="incoterm_code">Incoterm</label>
+    <select name="incoterm_code" id="incoterm_code">
+      <option value="">--</option>
+      {% for i in incoterms %}
+        <option value="{{ i.incoterm_code }}" {% if f.get('incoterm_code') == i.incoterm_code %}selected{% endif %}>{{ i.incoterm_code }} &ndash; {{ i.description }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="payment_mode">Payment mode</label>
+    <select name="payment_mode" id="payment_mode">
+      <option value="">--</option>
+      <option value="Contract" {% if f.get('payment_mode') == 'Contract' %}selected{% endif %}>Contract</option>
+      <option value="Collection" {% if f.get('payment_mode') == 'Collection' %}selected{% endif %}>Collection</option>
+    </select>
+  </fieldset>
+
+  <fieldset>
+    <legend>Cargo</legend>
+    <label for="total_packages">Total packages</label>
+    <input type="number" min="1" name="total_packages" id="total_packages" value="{{ f.get('total_packages', '') }}">
+    <label for="package_type">Package type</label>
+    <input type="text" name="package_type" id="package_type" value="{{ f.get('package_type', '') }}">
+    <label for="gross_weight_kg">Gross weight (kg)</label>
+    <input type="number" step="0.01" min="0" name="gross_weight_kg" id="gross_weight_kg" value="{{ f.get('gross_weight_kg', '') }}">
+    <label for="net_weight_kg">Net weight (kg)</label>
+    <input type="number" step="0.01" min="0" name="net_weight_kg" id="net_weight_kg" value="{{ f.get('net_weight_kg', '') }}">
+    <label for="volume_cbm">Volume (CBM) &ndash; needed for LCL and air</label>
+    <input type="number" step="0.001" min="0" name="volume_cbm" id="volume_cbm" value="{{ f.get('volume_cbm', '') }}">
+    <label for="customer_reference_no">Customer reference no.</label>
+    <input type="text" name="customer_reference_no" id="customer_reference_no" value="{{ f.get('customer_reference_no', '') }}">
+    <label for="shipment_order_no">Shipment order no.</label>
+    <input type="text" name="shipment_order_no" id="shipment_order_no" value="{{ f.get('shipment_order_no', '') }}">
+  </fieldset>
+
+  {# Air-only fields #}
+  <fieldset id="air-box" hidden>
+    <legend>Air shipment</legend>
+    <label for="airline_id">Airline</label>
+    <select name="airline_id" id="airline_id">
+      <option value="">--</option>
+      {% for a in airlines %}
+        <option value="{{ a.party_id }}" {% if f.get('airline_id') == a.party_id|string %}selected{% endif %}>{{ a.party_name }}</option>
+      {% endfor %}
+    </select>
+    <label for="flight_no">Flight no.</label>
+    <input type="text" name="flight_no" id="flight_no" value="{{ f.get('flight_no', '') }}">
+  </fieldset>
+
+  {# Ocean-only fields #}
+  <fieldset id="ocean-box" hidden>
+    <legend>Ocean shipment</legend>
+    <label for="load_type">Load type *</label>
+    <select name="load_type" id="load_type" onchange="updateSections()">
+      <option value="">-- choose --</option>
+      <option value="FCL" {% if f.get('load_type') == 'FCL' %}selected{% endif %}>FCL (full container)</option>
+      <option value="LCL" {% if f.get('load_type') == 'LCL' %}selected{% endif %}>LCL (shared container)</option>
+    </select>
+    <label for="shipping_line_id">Shipping line *</label>
+    <select name="shipping_line_id" id="shipping_line_id">
+      <option value="">-- choose --</option>
+      {% for sl in shipping_lines %}
+        <option value="{{ sl.party_id }}" {% if f.get('shipping_line_id') == sl.party_id|string %}selected{% endif %}>{{ sl.party_name }}</option>
+      {% endfor %}
+    </select>
+    <label for="vessel_name">Vessel name</label>
+    <input type="text" name="vessel_name" id="vessel_name" value="{{ f.get('vessel_name', '') }}">
+    <label for="voyage_no">Voyage no.</label>
+    <input type="text" name="voyage_no" id="voyage_no" value="{{ f.get('voyage_no', '') }}">
+  </fieldset>
+
+  {# FCL: BR10 says an FCL shipment needs at least one container, so the first one is entered here #}
+  <fieldset id="fcl-box" hidden>
+    <legend>FCL: first container (every FCL shipment needs at least one)</legend>
+    <label for="detention_free_days">Detention-free days</label>
+    <input type="number" min="0" name="detention_free_days" id="detention_free_days" value="{{ f.get('detention_free_days', '0') }}">
+    <label for="container_no">Container no. * (e.g. MSKU1234567)</label>
+    <input type="text" name="container_no" id="container_no" maxlength="11" value="{{ f.get('container_no', '') }}">
+    <label for="container_type_code">Container type *</label>
+    <select name="container_type_code" id="container_type_code">
+      {% for t in container_types %}
+        <option value="{{ t.container_type_code }}" {% if f.get('container_type_code') == t.container_type_code %}selected{% endif %}>{{ t.container_type_code }} &ndash; {{ t.description }}</option>
+      {% endfor %}
+    </select>
+    <label for="seal_no">Seal no. *</label>
+    <input type="text" name="seal_no" id="seal_no" value="{{ f.get('seal_no', '') }}">
+    <label for="tare_weight_kg">Tare weight (kg) *</label>
+    <input type="number" min="0" name="tare_weight_kg" id="tare_weight_kg" value="{{ f.get('tare_weight_kg', '') }}">
+    <label for="cargo_weight_kg">Cargo weight (kg) *</label>
+    <input type="number" step="0.01" min="0" name="cargo_weight_kg" id="cargo_weight_kg" value="{{ f.get('cargo_weight_kg', '') }}">
+    <label for="cargo_volume_cbm">Cargo volume (CBM)</label>
+    <input type="number" step="0.01" min="0" name="cargo_volume_cbm" id="cargo_volume_cbm" value="{{ f.get('cargo_volume_cbm', '') }}">
+  </fieldset>
+
+  {# LCL-only fields #}
+  <fieldset id="lcl-box" hidden>
+    <legend>LCL shipment</legend>
+    <label for="hbl_no">House BL no.</label>
+    <input type="text" name="hbl_no" id="hbl_no" value="{{ f.get('hbl_no', '') }}">
+    <p><small>LCL cargo must be under a 20 ft box: set volume and gross weight above.</small></p>
+  </fieldset>
+
+  <button type="submit">Open shipment</button>
+</form>
+
+<script>
+  // Show only the sections that apply to the chosen mode and load type.
+  function setVisible(id, visible) { document.getElementById(id).hidden = !visible; }
+  function updateSections() {
+    var mode = document.getElementById('mode').value;
+    var load = document.getElementById('load_type').value;
+    setVisible('air-box',   mode === 'Air');
+    setVisible('ocean-box', mode === 'Ocean');
+    setVisible('fcl-box',   mode === 'Ocean' && load === 'FCL');
+    setVisible('lcl-box',   mode === 'Ocean' && load === 'LCL');
+  }
+  updateSections();
+</script>
+{% endblock %}
