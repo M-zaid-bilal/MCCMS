@@ -25,7 +25,7 @@
       <a class="button" href="{{ url_for('invoices.detail', doc_id=s.invoice_id) }}">Invoice {{ s.invoice_no }} ({{ s.invoice_status }})</a>
     {% elif current.seq_no >= 8 %}
       {# stage 8 = Gate Out (import) / Arrived at Destination (export): the earliest stage that can be billed (BR16) #}
-      <form method="post" class="inline" action="{{ url_for('invoices.raise_invoice') }}">
+      <form method="post" class="inline" action="{{ url_for('invoices.raise_invoice') }}">{{ csrf_field() }}
         <input type="hidden" name="shipment_id" value="{{ s.shipment_id }}">
         <button type="submit">Raise invoice</button>
       </form>
@@ -38,7 +38,7 @@
   {% if next_stage is none %}
     <p>This shipment is at its final status (<strong>{{ s.status }}</strong>).</p>
   {% elif can_advance %}
-    <form method="post" action="{{ url_for('shipments.advance', shipment_id=s.shipment_id) }}">
+    <form method="post" action="{{ url_for('shipments.advance', shipment_id=s.shipment_id) }}">{{ csrf_field() }}
       <p>Current status: <strong>{{ s.status }}</strong></p>
       <button type="submit">Next status: {{ next_stage.status }}</button>
     </form>

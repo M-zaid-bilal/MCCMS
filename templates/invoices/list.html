@@ -33,7 +33,7 @@
   {% endfor %}
 </table>
 
-<form method="post" action="{{ url_for('invoices.raise_invoice') }}" class="wide">
+<form method="post" action="{{ url_for('invoices.raise_invoice') }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Raise an invoice</legend>
     {% if billable %}

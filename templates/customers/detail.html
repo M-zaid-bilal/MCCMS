@@ -9,7 +9,7 @@
 <div class="actions">
   <a class="button" href="{{ url_for('customers.edit_customer', party_id=c.party_id) }}">Edit</a>
   <form method="post" action="{{ url_for('customers.delete_customer', party_id=c.party_id) }}" class="inline"
-        onsubmit="return confirm('Delete this customer permanently?');">
+        onsubmit="return confirm('Delete this customer permanently?');">{{ csrf_field() }}
     <button type="submit" class="danger">Delete</button>
   </form>
 </div>
@@ -49,13 +49,13 @@
       <td>{{ 'Yes' if p.is_primary else '' }}</td>
       {% if session.team == 'Management' %}
       <td><form method="post" class="inline" action="{{ url_for('customers.delete_contact', party_id=c.party_id, contact_id=p.contact_id) }}"
-                onsubmit="return confirm('Delete this contact?');"><button type="submit" class="danger small">Delete</button></form></td>
+                onsubmit="return confirm('Delete this contact?');">{{ csrf_field() }}<button type="submit" class="danger small">Delete</button></form></td>
       {% endif %}</tr>
   {% else %}<tr><td colspan="5">No contacts.</td></tr>{% endfor %}
 </table>
 
 {% if session.team == 'Management' %}
-<form method="post" action="{{ url_for('customers.add_contact', party_id=c.party_id) }}" class="box">
+<form method="post" action="{{ url_for('customers.add_contact', party_id=c.party_id) }}" class="box">{{ csrf_field() }}
   <strong>Add contact</strong>
   <input type="text" name="contact_name" placeholder="Name *" maxlength="100">
   <input type="text" name="phone" placeholder="Phone" maxlength="20">
@@ -73,13 +73,13 @@
       <td>{{ a.city }}</td><td>{{ a.country }}</td><td>{{ 'Yes' if a.is_primary else '' }}</td>
       {% if session.team == 'Management' %}
       <td><form method="post" class="inline" action="{{ url_for('customers.delete_address', party_id=c.party_id, address_id=a.address_id) }}"
-                onsubmit="return confirm('Delete this address?');"><button type="submit" class="danger small">Delete</button></form></td>
+                onsubmit="return confirm('Delete this address?');">{{ csrf_field() }}<button type="submit" class="danger small">Delete</button></form></td>
       {% endif %}</tr>
   {% else %}<tr><td colspan="6">No addresses.</td></tr>{% endfor %}
 </table>
 
 {% if session.team == 'Management' %}
-<form method="post" action="{{ url_for('customers.add_address', party_id=c.party_id) }}" class="box">
+<form method="post" action="{{ url_for('customers.add_address', party_id=c.party_id) }}" class="box">{{ csrf_field() }}
   <strong>Add address</strong>
   <select name="address_type">
     <option value="Billing">Billing</option><option value="Shipping">Shipping</option><option value="Office">Office</option>

@@ -23,7 +23,7 @@
 </table>
 
 {% if open_documents %}
-<form method="post" action="{{ url_for('payments.record_payment') }}" class="wide">
+<form method="post" action="{{ url_for('payments.record_payment') }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Record a payment</legend>
     <label for="doc_id">Document *</label>

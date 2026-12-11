@@ -6,7 +6,7 @@
 <h1>Edit document</h1>
 <p>Saving resets the review to <strong>Pending</strong>, because a changed document must be checked again.</p>
 
-<form method="post" class="wide">
+<form method="post" class="wide">{{ csrf_field() }}
   <fieldset>
     <label for="doc_type">Type *</label>
     <select name="doc_type" id="doc_type">

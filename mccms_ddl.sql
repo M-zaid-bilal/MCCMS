@@ -37,6 +37,7 @@ CREATE TABLE employee (
   hire_date   date NOT NULL,
   branch_id   int NOT NULL REFERENCES branch,
   is_active   boolean NOT NULL DEFAULT true,
+  password_hash varchar(255),          -- werkzeug salted hash; NULL = cannot log in yet
   UNIQUE (employee_id, team)            -- target for "must be a CSM" composite FK
 );
 

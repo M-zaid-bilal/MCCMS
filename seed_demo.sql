@@ -8,6 +8,9 @@ BEGIN;
 -- Session audit context required by trg_shipment_status()
 SELECT set_config('mccms.employee_id', '1', true);
 
+-- Login passwords (for databases created before this column was added)
+ALTER TABLE employee ADD COLUMN IF NOT EXISTS password_hash varchar(255);
+
 -- =====================================================================
 -- 1. BRANCHES & EMPLOYEES
 -- =====================================================================
@@ -25,6 +28,11 @@ VALUES
   ('Kamran Raza',   'Field',      '+92-300-2100003', 'kamran.raza@maalbardaar.pk',   '2024-01-10', 2, true),
   ('Ayesha Siddiq', 'Management', '+92-300-2100004', 'ayesha.siddiq@maalbardaar.pk', '2022-08-01', 1, true)
 ON CONFLICT (email) DO NOTHING;
+
+-- Demo login password for every demo employee: Demo@1234
+-- (a salted scrypt hash; change it with: python set_password.py <email>)
+UPDATE employee SET password_hash = 'scrypt:32768:8:1$lKak6K2PIa8R4qo3$e0782e7a67276651f83613af42fdc8894ec9f2bf0a39583506204e398f0f50aab3738089d9ee15cdf963d643cf4932ee8d0fc5f566d21733c0136ddc6889e207'
+ WHERE password_hash IS NULL AND email LIKE '%@maalbardaar.pk';
 
 -- =====================================================================
 -- 2. PARTIES, BANK ACCOUNTS, CUSTOMERS, SUPPLIERS, CONTACTS & ADDRESSES

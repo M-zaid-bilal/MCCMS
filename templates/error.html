@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="error-page">
+  <div class="error-code {{ 'perm' if code == 403 }}">{{ code }}</div>
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <div class="actions">
+    {% if session.employee_id %}
+      <a class="button" href="{{ url_for('dashboard') }}">Go to dashboard</a>
+    {% else %}
+      <a class="button" href="{{ url_for('login') }}">Log in</a>
+    {% endif %}
+    <a class="button secondary" href="javascript:history.back()">Go back</a>
+  </div>
+  {% if code == 403 and demo_mode %}
+    <p><small>Demo mode: use <strong>Switch user</strong> in the top bar to try this as another role.</small></p>
+  {% endif %}
+</div>
+{% endblock %}

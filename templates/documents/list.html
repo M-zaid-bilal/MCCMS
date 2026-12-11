@@ -33,7 +33,7 @@
     </td>
     {% if can_edit %}
     <td>
-      <form method="post" class="inline" action="{{ url_for('documents.review_document', shipment_id=s.shipment_id, document_id=d.document_id) }}">
+      <form method="post" class="inline" action="{{ url_for('documents.review_document', shipment_id=s.shipment_id, document_id=d.document_id) }}">{{ csrf_field() }}
         <input type="text" name="note" placeholder="Note (needed for discrepancy)" class="narrow">
         <button type="submit" name="decision" value="Verified" class="small">Verify</button>
         <button type="submit" name="decision" value="Discrepancy" class="danger small">Discrepancy</button>
@@ -48,7 +48,7 @@
 </table>
 
 {% if can_edit %}
-<form method="post" action="{{ url_for('documents.add_document', shipment_id=s.shipment_id) }}" class="wide">
+<form method="post" action="{{ url_for('documents.add_document', shipment_id=s.shipment_id) }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Add document</legend>
     <label for="doc_type">Type *</label>

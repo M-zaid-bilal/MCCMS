@@ -2,25 +2,42 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MCCMS{% endblock %} - MCCMS</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  {% set bp = request.blueprint %}
+  {% if session.employee_id %}
   <nav>
-    <a class="brand" href="{{ url_for('dashboard') }}">MCCMS</a>
-    {% if session.employee_id %}
-      <a href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('shipments.list_shipments') }}">Shipments</a>
-      {% if session.team in ('Management', 'CSM') %}
-        <a href="{{ url_for('customers.list_customers') }}">Customers</a>
-        <a href="{{ url_for('invoices.list_invoices') }}">Invoices</a>
-        <a href="{{ url_for('payments.list_payments') }}">Payments</a>
-      {% endif %}
-      <span class="spacer"></span>
-      <span>{{ session.full_name }} ({{ session.team }})</span>
-      <a href="{{ url_for('logout') }}">Log out</a>
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="logo">MB</span>MCCMS</a>
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('shipments.list_shipments') }}"
+       class="{{ 'active' if bp in ('shipments', 'documents', 'clearance', 'containers') }}">Shipments</a>
+    {% if session.team in ('Management', 'CSM') %}
+      <a href="{{ url_for('customers.list_customers') }}" class="{{ 'active' if bp == 'customers' }}">Customers</a>
+      <a href="{{ url_for('invoices.list_invoices') }}" class="{{ 'active' if bp == 'invoices' }}">Invoices</a>
+      <a href="{{ url_for('payments.list_payments') }}" class="{{ 'active' if bp == 'payments' }}">Payments</a>
     {% endif %}
+    <span class="spacer"></span>
+    {% if demo_mode %}
+    <form method="post" action="{{ url_for('demo_login') }}" class="switch-user" title="Demo mode: switch user">{{ csrf_field() }}
+      <span class="pill demo">Demo</span>
+      <select name="employee_id" aria-label="Switch user" onchange="this.form.submit()">
+        {% for e in demo_employees %}
+          <option value="{{ e.employee_id }}" {{ 'selected' if e.employee_id == session.employee_id }}>{{ e.full_name }} &middot; {{ e.team }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit" class="small">Switch</button></noscript>
+    </form>
+    {% endif %}
+    <span class="user">
+      <span class="avatar">{% for part in session.full_name.split()[:2] %}{{ part[0] }}{% endfor %}</span>
+      <span class="who">{{ session.full_name }}<small>{{ session.team }}</small></span>
+    </span>
+    <form method="post" action="{{ url_for('logout') }}" class="logout">{{ csrf_field() }}<button type="submit">Log out</button></form>
   </nav>
+  {% endif %}
 
   <main>
     {# messages set with flash() in app.py / routes #}

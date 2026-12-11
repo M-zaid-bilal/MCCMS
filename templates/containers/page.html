@@ -10,7 +10,7 @@
 Closed (rule BR12) until every container has been returned empty.</small></p>
 
 {% if containers and not is_open %}
-<p class="flash error">Dates can be recorded from stage 7 (DO Obtained) to stage 9 (Billed). This shipment is at
+<p class="flash warn">Dates can be recorded from stage 7 (DO Obtained) to stage 9 (Billed). This shipment is at
    stage {{ s.seq_no }}, so the containers are shown for reading only.</p>
 {% elif containers and not can_edit %}
 <p><small>Only Field and Management can record these dates.</small></p>
@@ -30,7 +30,7 @@ Closed (rule BR12) until every container has been returned empty.</small></p>
         {% elif c.gate_out_date %}<span class="status pending">out {{ c.days_out }} days</span>{% else %}-{% endif %}</td>
     {% if is_open and can_edit %}
     <td>
-      <form method="post" class="inline" action="{{ url_for('containers.save_dates', shipment_id=s.shipment_id, container_no=c.container_no) }}">
+      <form method="post" class="inline" action="{{ url_for('containers.save_dates', shipment_id=s.shipment_id, container_no=c.container_no) }}">{{ csrf_field() }}
         <label class="check">Out <input type="date" name="gate_out_date" value="{{ c.gate_out_date or today }}" class="narrow"></label>
         <label class="check">Returned <input type="date" name="empty_return_date" value="{{ c.empty_return_date or '' }}" class="narrow"></label>
         <button type="submit" class="small">Save</button>

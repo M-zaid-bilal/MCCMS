@@ -5,6 +5,7 @@ and always passes values as %s parameters (never string formatting),
 so user input can never change the meaning of the SQL.
 """
 import os
+from typing import Any, Literal, overload
 
 import psycopg2
 import psycopg2.extras
@@ -27,7 +28,16 @@ def get_conn():
     return g.db
 
 
-def query(sql, params=(), one=False):
+Row = dict[str, Any]
+
+
+@overload
+def query(sql: str, params: Any = (), one: Literal[False] = False) -> list[Row]: ...
+@overload
+def query(sql: str, params: Any = (), *, one: Literal[True]) -> Row | None: ...
+
+
+def query(sql: str, params: Any = (), one: bool = False) -> list[Row] | Row | None:
     """Run a SELECT. Returns a list of dict rows, or a single dict (or None) if one=True."""
     cur = get_conn().cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cur.execute(sql, params)
@@ -36,6 +46,15 @@ def query(sql, params=(), one=False):
     if one:
         return rows[0] if rows else None
     return rows
+
+
+def query_row(sql: str, params: Any = ()) -> Row:
+    """Like query(one=True), for statements that always return a row
+    (aggregates such as max/count, or a row we know exists). Raises if there is none."""
+    row = query(sql, params, one=True)
+    if row is None:
+        raise LookupError("Expected a row but the query returned none.")
+    return row
 
 
 def execute(sql, params=()):

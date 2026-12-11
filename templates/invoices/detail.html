@@ -28,7 +28,7 @@
     <td class="money">{{ "{:,.2f}".format(l.total) }}</td>
     {% if inv.status == 'Draft' %}
     <td>
-      <form method="post" class="inline" action="{{ url_for('invoices.delete_line', doc_id=inv.doc_id, line_id=l.line_id) }}">
+      <form method="post" class="inline" action="{{ url_for('invoices.delete_line', doc_id=inv.doc_id, line_id=l.line_id) }}">{{ csrf_field() }}
         <button type="submit" class="danger small">Remove</button>
       </form>
     </td>
@@ -49,7 +49,7 @@
 {% endif %}
 
 {% if inv.status == 'Draft' %}
-<form method="post" action="{{ url_for('invoices.add_line', doc_id=inv.doc_id) }}" class="wide">
+<form method="post" action="{{ url_for('invoices.add_line', doc_id=inv.doc_id) }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Add line</legend>
     <p><small>Tax and the supplier paid come from the item's defaults.</small></p>
@@ -67,7 +67,7 @@
   </fieldset>
 </form>
 <div class="actions">
-  <form method="post" class="inline" action="{{ url_for('invoices.submit', doc_id=inv.doc_id) }}">
+  <form method="post" class="inline" action="{{ url_for('invoices.submit', doc_id=inv.doc_id) }}">{{ csrf_field() }}
     <button type="submit" onclick="return confirm('Submit this invoice? Its lines can no longer be changed.')">Submit invoice</button>
   </form>
 </div>
@@ -90,7 +90,7 @@
 
 {% if inv.status != 'Cancelled' %}
 <div class="actions">
-  <form method="post" class="inline" action="{{ url_for('invoices.cancel', doc_id=inv.doc_id) }}">
+  <form method="post" class="inline" action="{{ url_for('invoices.cancel', doc_id=inv.doc_id) }}">{{ csrf_field() }}
     <button type="submit" class="danger small" onclick="return confirm('Cancel this invoice?')">Cancel invoice</button>
   </form>
 </div>

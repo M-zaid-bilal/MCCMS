@@ -2,17 +2,39 @@
 {% block title %}Log in{% endblock %}
 
 {% block content %}
-<h1>Maalbardaar Customs Clearance</h1>
-<p>Choose who you are working as. Your team decides which screens you can use.</p>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="logo">MB</div>
+    <h1>Maalbardaar Customs Clearance</h1>
+    <p>Sign in with your work email. Your team decides which screens you can use.</p>
 
-<form method="post">
-  <label for="employee_id">Employee</label>
-  <select name="employee_id" id="employee_id" required>
-    <option value="">-- choose --</option>
-    {% for e in employees %}
-      <option value="{{ e.employee_id }}">{{ e.full_name }} ({{ e.team }})</option>
-    {% endfor %}
-  </select>
-  <button type="submit">Log in</button>
-</form>
+    <form method="post" action="{{ url_for('login') }}">{{ csrf_field() }}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="email">Work email</label>
+      <input type="email" name="email" id="email" value="{{ email }}" autocomplete="username"
+             placeholder="name@maalbardaar.pk" required {{ '' if email else 'autofocus' }}>
+      <label for="password">Password</label>
+      <input type="password" name="password" id="password" autocomplete="current-password"
+             required {{ 'autofocus' if email }}>
+      <button type="submit">Log in</button>
+    </form>
+
+    {% if demo_mode %}
+    <div class="demo-panel">
+      <div class="demo-head"><span class="pill demo">Demo mode</span> Log in with one click &mdash; no password</div>
+      {% for e in demo_employees %}
+      <form method="post" action="{{ url_for('demo_login') }}">{{ csrf_field() }}
+        <input type="hidden" name="employee_id" value="{{ e.employee_id }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="demo-user">
+          <span class="avatar">{% for part in e.full_name.split()[:2] %}{{ part[0] }}{% endfor %}</span>
+          <span class="who">{{ e.full_name }}</span>
+          <span class="pill muted">{{ e.team }}</span>
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

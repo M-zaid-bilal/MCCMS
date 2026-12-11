@@ -3,7 +3,7 @@ import psycopg2
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import db
-from auth import login_required, team_required
+from auth import forbid, login_required, team_required
 from forms import blank_to_none, missing_fields
 
 bp = Blueprint("shipments", __name__, url_prefix="/shipments")
@@ -105,8 +105,18 @@ def advance(shipment_id):
     If a rule blocks the move (e.g. BR6 documents not verified), PostgreSQL raises an error;
     the handler in app.py shows it as a message and returns here.
     """
+    nxt = db.query(
+        """
+        SELECT nxt.status, nxt.owning_team
+          FROM shipment s
+          JOIN shipment_status cur ON cur.direction = s.direction AND cur.status = s.status
+          JOIN shipment_status nxt ON nxt.direction = s.direction AND nxt.seq_no = cur.seq_no + 1
+         WHERE s.shipment_id = %s
+        """, (shipment_id,), one=True)
+    if nxt is not None and session["team"] not in (nxt["owning_team"], "Management"):
+        forbid((nxt["owning_team"], "Management"), 'moving a shipment to "%s"' % nxt["status"])
     db.execute("CALL sp_advance_shipment(%s, %s)", (shipment_id, session["employee_id"]))
-    new_status = db.query("SELECT status FROM shipment WHERE shipment_id = %s", (shipment_id,), one=True)
+    new_status = db.query_row("SELECT status FROM shipment WHERE shipment_id = %s", (shipment_id,))
     flash("Status moved to %s." % new_status["status"], "ok")
     return redirect(url_for("shipments.detail", shipment_id=shipment_id))
 
@@ -146,8 +156,8 @@ def new_shipment_lookups():
 
 def show_new_shipment_form(form):
     """Render the form. `form` holds earlier input so nothing is lost after an error."""
-    default_branch = db.query("SELECT branch_id FROM employee WHERE employee_id = %s",
-                              (session["employee_id"],), one=True)["branch_id"]
+    default_branch = db.query_row("SELECT branch_id FROM employee WHERE employee_id = %s",
+                                  (session["employee_id"],))["branch_id"]
     return render_template("shipments/new.html", f=form, default_branch=default_branch,
                            **new_shipment_lookups())
 
@@ -184,9 +194,9 @@ def new_shipment():
 
     try:
         # next job number: R-13474, R-13475, ... (the UNIQUE constraint on job_no guards against a clash)
-        job_no = db.query(
+        job_no = db.query_row(
             "SELECT 'R-' || (coalesce(max(substring(job_no from 3)::int), 13473) + 1) AS job_no "
-            "FROM shipment WHERE job_no ~ '^R-[0-9]+$'", one=True)["job_no"]
+            "FROM shipment WHERE job_no ~ '^R-[0-9]+$'")["job_no"]
 
         shipment = db.execute(
             """

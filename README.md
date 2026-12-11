@@ -19,8 +19,10 @@ A web application built with **Flask and PostgreSQL** for **Maalbardaar Logistic
     - Stage 4: `Departed from Port of Origin`
     - Stage 8: `Arrived at Destination`
 - **Currency & Exchange Rates:** Supports `PKR` and `USD` through the `currency` and `exchange_rate` tables, including `NBP TT Selling` and `Manual` rates, without external API dependencies.
-- **Screens (Flask):** login, dashboard, shipments (list, detail, Next status, new shipment), documents, customs (GD number and delivery order), containers, invoices, payments and customers.
-- **Roles:** there are no passwords. A user picks an employee at login, and the employee's team (`Management`, `CSM`, `Operations` or `Field`) decides what they can do.
+- **Screens (Flask):** login (email + password), dashboard, shipments (list, detail, Next status, new shipment), documents, customs (GD number and delivery order), containers, invoices, payments and customers.
+- **Login & roles:** employees log in with their work email and a password (stored only as a salted scrypt hash in `employee.password_hash`). The employee's team (`Management`, `CSM`, `Operations` or `Field`) decides what they can do; anything outside it shows an **Insufficient permissions** page naming the allowed teams.
+- **Security:** every POST form carries a per-session CSRF token, so other websites cannot submit forms on a logged-in user's behalf (a missing or wrong token shows *Form expired*). After **5 wrong passwords** in a row for the same email or from the same IP address, login pauses for **30 seconds**.
+- **Demo mode:** `DEMO_MODE=true` in `.env` adds one-click login and a *switch user* menu in the top bar, so you can move between roles without passwords.
 - **Stored Procedures:** `sp_advance_shipment`, `sp_raise_invoice` and `sp_record_payment` (in `mccms_ddl.sql`).
 - **Session Audit Context:** Sets `mccms.employee_id` per database session so status transitions record the acting staff member in `shipment_status_log`.
 
@@ -30,11 +32,14 @@ A web application built with **Flask and PostgreSQL** for **Maalbardaar Logistic
 MCCMS/
 ├── .env.example        # Template for local environment variables
 ├── .gitignore          # Ignores .env, .venv/, __pycache__/, and OS/editor files
-├── app.py              # Flask application: setup, login, dashboard, error handling
-├── auth.py             # login_required / team_required decorators (roles = employee.team)
+├── app.py              # Flask application: setup, login, demo mode, dashboard, error pages
+├── auth.py             # login_required / team_required decorators, 403 'Insufficient permissions'
 ├── db.py               # PostgreSQL connection, query/execute helpers, friendly error messages
 ├── forms.py            # Small helpers for reading HTML form fields
 ├── init_db.py          # Creates database (if missing) and executes mccms_ddl.sql
+├── update_db.py        # Updates an existing database (password column, functions, procedures)
+├── set_password.py     # Sets or resets an employee's password
+├── security.py         # CSRF tokens and the 5-attempt / 30-second login cool-off
 ├── mccms_ddl.sql       # Full DDL schema, constraints, triggers, views, stored procedures, reference data
 ├── requirements.txt    # Python packages (pip install -r requirements.txt)
 ├── seed_demo.sql       # Sample data for local testing and demos
@@ -49,7 +54,7 @@ MCCMS/
 │   ├── payments.py     #   record receipts and supplier payments
 │   └── customers.py    #   customers, contacts and addresses
 ├── static/
-│   └── style.css       # Minimal styling
+│   └── style.css       # App theme (colours and spacing set once as CSS variables at the top)
 └── templates/          # Jinja2 HTML templates (one folder per blueprint)
 ```
 
@@ -84,6 +89,7 @@ DB_NAME=mccms
 DB_USER=postgres
 DB_PASSWORD=your_postgres_password
 FLASK_SECRET_KEY=your_random_flask_secret_key
+DEMO_MODE=false
 ```
 
 ### 3. Initialize the Database
@@ -104,13 +110,31 @@ psql -h localhost -U postgres -d mccms -f seed_demo.sql
 
 This adds 5 customers, 13 shipments (R-13474 to R-13486), documents, one delivery order and one invoice. It can be run more than once.
 
+It also gives every demo employee the password **`Demo@1234`**:
+
+| Email | Team |
+|---|---|
+| `ayesha.siddiq@maalbardaar.pk` | Management |
+| `bilal.ahmed@maalbardaar.pk` | CSM |
+| `hina.siddiqui@maalbardaar.pk` | CSM |
+| `sana.tariq@maalbardaar.pk` | Operations |
+| `kamran.raza@maalbardaar.pk` | Field |
+
+To set your own password for an employee (you are asked for it twice; it is never shown):
+
+```powershell
+python set_password.py ayesha.siddiq@maalbardaar.pk
+```
+
+An employee with no password cannot log in (except in demo mode).
+
 ### 5. Run the Application
 
 ```powershell
 python app.py
 ```
 
-Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/) and pick an employee to log in. Debug mode is off, so restart the app after changing a `.py` file.
+Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/) and log in with an email and password from step 4. Debug mode is off, so restart the app after changing a `.py` file.
 
 ### 6. Verify Database Connectivity
 
@@ -119,6 +143,15 @@ Visit the following endpoint in your browser:
 [http://127.0.0.1:5000/health](http://127.0.0.1:5000/health)
 
 This endpoint verifies database connectivity and retrieves the latest USD exchange rate.
+
+### Demo mode (optional)
+
+Set `DEMO_MODE=true` in `.env` and restart the app. The login page then lists every employee for one-click login (no password), and a **Demo · switch user** menu appears in the top bar to jump between roles. With `DEMO_MODE=false` (the default) a password is always required and the demo routes return 404. **Never turn demo mode on for real use**: anyone could log in as anyone.
+
+### Security notes
+
+- **Forms:** add `{{ csrf_field() }}` inside every new `<form method="post">`, or the request is refused with *Form expired*. Log out is a POST button for the same reason.
+- **Login cool-off:** the limits are `MAX_FAILURES` and `COOLDOWN_SECONDS` in `security.py`.
 
 ## Using the App
 
@@ -131,11 +164,17 @@ This endpoint verifies database connectivity and retrieves the latest USD exchan
 
 A shipment moves one step at a time through 10 stages with the **Next status** button. Only the team that owns the next stage (or Management) can press it, and the database refuses the move if a rule is not met (for example BR6: the BL/AWB, commercial invoice and packing list must be Verified before *Demand Sent*; BR9: a GD number is needed before *GD Filed*; BR16: a Submitted sales invoice is needed before *Billed*; BR12: every container must be returned before *Closed*).
 
-Error messages shown in the browser come straight from these rules.
+Error messages shown in the browser come straight from these rules. Opening a screen or sending an action that your team may not use shows an **Insufficient permissions** page, for example *"Sorry, moving a shipment to "GD Filed" is only available to Operations or Management. You are logged in as Bilal Ahmed (CSM)."*
 
 ### Updating an existing database
 
-`mccms_ddl.sql` is the single source of truth. If your database was created from an older copy of it, either drop and recreate it, or re-apply the changed objects (`CREATE OR REPLACE FUNCTION trg_shipment_status` and `CREATE OR REPLACE PROCEDURE sp_record_payment`, plus the three `sp_*` procedures if they are missing).
+`mccms_ddl.sql` is the single source of truth. If your database was created from an older copy of it, run:
+
+```powershell
+python update_db.py
+```
+
+This adds the `password_hash` column if it is missing and re-creates every trigger function and stored procedure (`sp_advance_shipment`, `sp_raise_invoice`, `sp_record_payment`) from `mccms_ddl.sql`. It keeps your data and is safe to run again. Then run `seed_demo.sql` (step 4) to give the demo employees their password. If you see *procedure sp_advance_shipment does not exist* when pressing **Next status**, this is the fix. New tables or columns still need a fresh database (drop `mccms`, then steps 3 and 4).
 
 ## Team Git Workflow
 
@@ -159,5 +198,5 @@ git pull --rebase origin main
 
 - Fix `seed_2.sql` so it matches the demo shipments.
 - Add a screen for contracts (new customers cannot open shipments until a contract exists).
-- Add passwords and CSRF protection.
+- Move the login-attempt counters to a shared store (e.g. Redis) if the app is ever run with several worker processes; they are in memory and reset on restart.
 - Document each route as development progresses.

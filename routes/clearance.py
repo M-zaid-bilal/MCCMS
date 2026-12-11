@@ -138,10 +138,13 @@ def add_delivery_order(shipment_id):
     series = db.query(
         "SELECT series_code, next_number FROM number_series WHERE doc_type = 'PURCHASE_DELIVERY_ORDER' "
         "ORDER BY series_code LIMIT 1 FOR UPDATE", one=True)
-    number = db.query(
+    if series is None:
+        flash("No number series is set up for delivery orders. Ask Management to add one.", "error")
+        return back
+    number = db.query_row(
         "SELECT greatest(%s, coalesce(max(substring(doc_no from '[0-9]+$')::int), 0) + 1) AS n "
         "FROM document_header WHERE series_code = %s",
-        (series["next_number"], series["series_code"]), one=True)["n"]
+        (series["next_number"], series["series_code"]))["n"]
     db.execute("UPDATE number_series SET next_number = %s WHERE series_code = %s",
                (number + 1, series["series_code"]))
 

@@ -5,7 +5,7 @@
 <p><a href="{% if party_id %}{{ url_for('customers.detail', party_id=party_id) }}{% else %}{{ url_for('customers.list_customers') }}{% endif %}">&larr; Back</a></p>
 <h1>{% if party_id %}Edit customer{% else %}Add customer{% endif %}</h1>
 
-<form method="post" class="wide">
+<form method="post" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Customer</legend>
     <label for="party_name">Name *</label>
