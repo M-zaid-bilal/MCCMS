@@ -97,7 +97,7 @@ git pull --rebase origin main
 
 ### Important Guidelines
 
-- Never commit `.env` or `.venv/`.
+- Never commit `.env` or `.venv/`file .
 - Ensure `.env` is included in `.gitignore`.
 - Keep `.env.example` updated whenever new environment variables are introduced.
 - Pull the latest changes before beginning development.
