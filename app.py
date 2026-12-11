@@ -261,7 +261,7 @@ def dashboard():
              ORDER BY c.gate_out_date, c.container_no LIMIT 8
             """)
 
-    if team == "Management":
+    if team in ("Management", "Accounts"):
         # money still to collect from customers (submitted sales documents) and to pay out (submitted purchase documents)
         data["receivables"] = db.query(
             """

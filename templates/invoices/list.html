@@ -33,6 +33,7 @@
   {% endfor %}
 </table>
 
+{% if session.team in ('Accounts', 'Management') %}
 <form method="post" action="{{ url_for('invoices.raise_invoice') }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Raise an invoice</legend>
@@ -49,4 +50,7 @@
     {% endif %}
   </fieldset>
 </form>
+{% else %}
+<p><small>Invoices are raised and changed by the Accounts team. You can view them here.</small></p>
+{% endif %}
 {% endblock %}

@@ -4,6 +4,7 @@
 
 Safe to run any number of times. It
   * adds employee.password_hash if the database was created before logins had passwords;
+  * allows the Accounts team and gives it lifecycle stage 9 (Billed);
   * re-creates every function and stored procedure in mccms_ddl.sql (trigger functions
     trg_*, and sp_advance_shipment / sp_raise_invoice / sp_record_payment) with
     CREATE OR REPLACE, so rule changes in the DDL reach your database.
@@ -21,7 +22,16 @@ ROUTINE = re.compile(r"^CREATE (?:OR REPLACE )?(?:FUNCTION|PROCEDURE) .*?\$\$.*?
 
 def update_statements(ddl_text):
     """The SQL statements that update an existing database, in order."""
-    statements = ["ALTER TABLE employee ADD COLUMN IF NOT EXISTS password_hash varchar(255)"]
+    statements = [
+        "ALTER TABLE employee ADD COLUMN IF NOT EXISTS password_hash varchar(255)",
+        # Accounts team: raises invoices, records payments and owns stage 9 (Billed)
+        "ALTER TABLE employee DROP CONSTRAINT IF EXISTS employee_team_check, ADD CONSTRAINT employee_team_check "
+        "CHECK (team IN ('CSM','Operations','Field','Accounts','Management'))",
+        "ALTER TABLE shipment_status DROP CONSTRAINT IF EXISTS shipment_status_owning_team_check, "
+        "ADD CONSTRAINT shipment_status_owning_team_check "
+        "CHECK (owning_team IN ('CSM','Operations','Field','Accounts','Management'))",
+        "UPDATE shipment_status SET owning_team = 'Accounts' WHERE status = 'Billed' AND seq_no = 9",
+    ]
     for match in ROUTINE.finditer(ddl_text):
         statements.append(re.sub(r"^CREATE (?:OR REPLACE )?", "CREATE OR REPLACE ", match.group(0)))
     return statements
@@ -36,8 +46,8 @@ def main():
         for sql in statements:
             cur.execute(sql)
     conn.close()
-    names = [re.search(r"(?:FUNCTION|PROCEDURE) (\w+)", s).group(1) for s in statements[1:]]
-    print("Database updated: password column checked, %d routines re-created (%s)." % (len(names), ", ".join(names)))
+    names = [m.group(1) for m in (re.search(r"(?:FUNCTION|PROCEDURE) (\w+)", s) for s in statements) if m]
+    print("Database updated: password column and Accounts team checked, %d routines re-created (%s)." % (len(names), ", ".join(names)))
 
 
 if __name__ == "__main__":

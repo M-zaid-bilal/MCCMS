@@ -20,7 +20,7 @@ A web application built with **Flask and PostgreSQL** for **Maalbardaar Logistic
     - Stage 8: `Arrived at Destination`
 - **Currency & Exchange Rates:** Supports `PKR` and `USD` through the `currency` and `exchange_rate` tables, including `NBP TT Selling` and `Manual` rates, without external API dependencies.
 - **Screens (Flask):** login (email + password), dashboard, shipments (list, detail, Next status, new shipment), documents, customs (GD number and delivery order), containers, invoices, payments and customers.
-- **Login & roles:** employees log in with their work email and a password (stored only as a salted scrypt hash in `employee.password_hash`). The employee's team (`Management`, `CSM`, `Operations` or `Field`) decides what they can do; anything outside it shows an **Insufficient permissions** page naming the allowed teams.
+- **Login & roles:** employees log in with their work email and a password (stored only as a salted scrypt hash in `employee.password_hash`). The employee's team (`Management`, `CSM`, `Operations`, `Field` or `Accounts`) decides what they can do; anything outside it shows an **Insufficient permissions** page naming the allowed teams.
 - **Security:** every POST form carries a per-session CSRF token, so other websites cannot submit forms on a logged-in user's behalf (a missing or wrong token shows *Form expired*). After **5 wrong passwords** in a row for the same email or from the same IP address, login pauses for **30 seconds**.
 - **Demo mode:** `DEMO_MODE=true` in `.env` adds one-click login and a *switch user* menu in the top bar, so you can move between roles without passwords.
 - **Stored Procedures:** `sp_advance_shipment`, `sp_raise_invoice` and `sp_record_payment` (in `mccms_ddl.sql`).
@@ -119,6 +119,7 @@ It also gives every demo employee the password **`Demo@1234`**:
 | `hina.siddiqui@maalbardaar.pk` | CSM |
 | `sana.tariq@maalbardaar.pk` | Operations |
 | `kamran.raza@maalbardaar.pk` | Field |
+| `faraz.qureshi@maalbardaar.pk` | Accounts |
 
 To set your own password for an employee (you are asked for it twice; it is never shown):
 
@@ -158,9 +159,10 @@ Set `DEMO_MODE=true` in `.env` and restart the app. The login page then lists ev
 | Team | What they can do |
 |---|---|
 | **Management** | Everything, including adding, editing and deleting customers |
-| **CSM** | Shipments (create, documents, invoices, payments, billing and closing), view customers |
+| **CSM** | Shipments (create, documents, stages 1-4 and closing), view customers, view invoices (read-only) |
 | **Operations** | Customs: GD number, Bill of Entry, delivery order |
 | **Field** | Containers: gate-out and empty-return dates |
+| **Accounts** | Invoices (raise, edit lines, submit, cancel), payments (customer receipts and supplier payments), moving a shipment to *Billed* |
 
 A shipment moves one step at a time through 10 stages with the **Next status** button. Only the team that owns the next stage (or Management) can press it, and the database refuses the move if a rule is not met (for example BR6: the BL/AWB, commercial invoice and packing list must be Verified before *Demand Sent*; BR9: a GD number is needed before *GD Filed*; BR16: a Submitted sales invoice is needed before *Billed*; BR12: every container must be returned before *Closed*).
 
@@ -174,7 +176,7 @@ Error messages shown in the browser come straight from these rules. Opening a sc
 python update_db.py
 ```
 
-This adds the `password_hash` column if it is missing and re-creates every trigger function and stored procedure (`sp_advance_shipment`, `sp_raise_invoice`, `sp_record_payment`) from `mccms_ddl.sql`. It keeps your data and is safe to run again. Then run `seed_demo.sql` (step 4) to give the demo employees their password. If you see *procedure sp_advance_shipment does not exist* when pressing **Next status**, this is the fix. New tables or columns still need a fresh database (drop `mccms`, then steps 3 and 4).
+This adds the `password_hash` column if it is missing, allows the `Accounts` team (and gives it stage 9, *Billed*), and re-creates every trigger function and stored procedure (`sp_advance_shipment`, `sp_raise_invoice`, `sp_record_payment`) from `mccms_ddl.sql`. It keeps your data and is safe to run again. Then run `seed_demo.sql` (step 4) to give the demo employees their password. If you see *procedure sp_advance_shipment does not exist* when pressing **Next status**, this is the fix. New tables or columns still need a fresh database (drop `mccms`, then steps 3 and 4).
 
 ## Team Git Workflow
 

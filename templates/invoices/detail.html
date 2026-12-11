@@ -2,6 +2,7 @@
 {% block title %}{{ inv.doc_no }}{% endblock %}
 
 {% block content %}
+{% set can_bill = session.team in ('Accounts', 'Management') %}
 <p><a href="{{ url_for('invoices.list_invoices') }}">&larr; All invoices</a></p>
 <h1>Invoice {{ inv.doc_no }} <small>({{ inv.status }})</small></h1>
 
@@ -15,7 +16,7 @@
 <h2>Lines</h2>
 <table>
   <tr><th>#</th><th>Item</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Tax</th><th>Total</th>
-      {% if inv.status == 'Draft' %}<th></th>{% endif %}</tr>
+      {% if inv.status == 'Draft' and can_bill %}<th></th>{% endif %}</tr>
   {% for l in lines %}
   <tr>
     <td>{{ l.line_no }}</td>
@@ -26,7 +27,7 @@
     <td class="money">{{ "{:,.2f}".format(l.amount) }}</td>
     <td class="money">{{ "{:,.2f}".format(l.tax_amount) }}</td>
     <td class="money">{{ "{:,.2f}".format(l.total) }}</td>
-    {% if inv.status == 'Draft' %}
+    {% if inv.status == 'Draft' and can_bill %}
     <td>
       <form method="post" class="inline" action="{{ url_for('invoices.delete_line', doc_id=inv.doc_id, line_id=l.line_id) }}">{{ csrf_field() }}
         <button type="submit" class="danger small">Remove</button>
@@ -41,14 +42,14 @@
       <td class="money">{{ "{:,.2f}".format(inv.subtotal) }}</td>
       <td class="money">{{ "{:,.2f}".format(inv.tax_total) }}</td>
       <td class="money"><strong>{{ "{:,.2f}".format(inv.grand_total) }}</strong></td>
-      {% if inv.status == 'Draft' %}<td></td>{% endif %}</tr>
+      {% if inv.status == 'Draft' and can_bill %}<td></td>{% endif %}</tr>
 </table>
 {% if inv.status != 'Draft' %}
 <p>Received so far: <strong>PKR {{ "{:,.2f}".format(paid) }}</strong>.
    {% if inv.status == 'Submitted' %}Still to collect: <strong>PKR {{ "{:,.2f}".format(inv.outstanding) }}</strong>.{% endif %}</p>
 {% endif %}
 
-{% if inv.status == 'Draft' %}
+{% if inv.status == 'Draft' and can_bill %}
 <form method="post" action="{{ url_for('invoices.add_line', doc_id=inv.doc_id) }}" class="wide">{{ csrf_field() }}
   <fieldset>
     <legend>Add line</legend>
@@ -71,7 +72,7 @@
     <button type="submit" onclick="return confirm('Submit this invoice? Its lines can no longer be changed.')">Submit invoice</button>
   </form>
 </div>
-{% elif inv.status == 'Submitted' %}
+{% elif inv.status == 'Submitted' and can_bill %}
 <div class="actions">
   <a class="button" href="{{ url_for('payments.list_payments', doc_id=inv.doc_id) }}">Record payment</a>
 </div>
@@ -88,7 +89,7 @@
 </table>
 {% endif %}
 
-{% if inv.status != 'Cancelled' %}
+{% if inv.status != 'Cancelled' and can_bill %}
 <div class="actions">
   <form method="post" class="inline" action="{{ url_for('invoices.cancel', doc_id=inv.doc_id) }}">{{ csrf_field() }}
     <button type="submit" class="danger small" onclick="return confirm('Cancel this invoice?')">Cancel invoice</button>

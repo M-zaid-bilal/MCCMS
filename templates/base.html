@@ -16,7 +16,11 @@
        class="{{ 'active' if bp in ('shipments', 'documents', 'clearance', 'containers') }}">Shipments</a>
     {% if session.team in ('Management', 'CSM') %}
       <a href="{{ url_for('customers.list_customers') }}" class="{{ 'active' if bp == 'customers' }}">Customers</a>
+    {% endif %}
+    {% if session.team in ('Management', 'CSM', 'Accounts') %}
       <a href="{{ url_for('invoices.list_invoices') }}" class="{{ 'active' if bp == 'invoices' }}">Invoices</a>
+    {% endif %}
+    {% if session.team in ('Management', 'Accounts') %}
       <a href="{{ url_for('payments.list_payments') }}" class="{{ 'active' if bp == 'payments' }}">Payments</a>
     {% endif %}
     <span class="spacer"></span>

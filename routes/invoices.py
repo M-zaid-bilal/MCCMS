@@ -14,6 +14,10 @@ from forms import blank_to_none, missing_fields, to_decimal
 
 bp = Blueprint("invoices", __name__, url_prefix="/invoices")
 
+# Accounts raises, edits, submits and cancels invoices; CSM may only look at them.
+BILLING_TEAMS = ("Accounts", "Management")
+VIEW_TEAMS = ("CSM", "Accounts", "Management")
+
 
 def get_invoice(doc_id):
     invoice = db.query(
@@ -39,7 +43,7 @@ def back_to(doc_id):
 
 # ------------------------------------------------------------------------- list
 @bp.route("/")
-@team_required("CSM", "Management")
+@team_required(*VIEW_TEAMS)
 def list_invoices():
     """Screen: Invoices list. READ. Filters: text (invoice, job or customer) and status."""
     search = request.args.get("q", "").strip()
@@ -77,7 +81,7 @@ def list_invoices():
 
 # ------------------------------------------------------------------------ raise
 @bp.route("/raise", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required(*BILLING_TEAMS)
 def raise_invoice():
     """Action: raise an invoice. CREATE via the stored procedure sp_raise_invoice.
 
@@ -95,7 +99,7 @@ def raise_invoice():
 
 # ----------------------------------------------------------------------- detail
 @bp.route("/<int:doc_id>")
-@team_required("CSM", "Management")
+@team_required(*VIEW_TEAMS)
 def detail(doc_id):
     """Screen: Invoice detail. READ lines, totals and payments; Draft invoices can be edited."""
     invoice = get_invoice(doc_id)
@@ -124,7 +128,7 @@ def detail(doc_id):
 
 # ------------------------------------------------------------------------ lines
 @bp.route("/<int:doc_id>/lines", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required(*BILLING_TEAMS)
 def add_line(doc_id):
     """Action: add a line to a Draft invoice. CREATE on doc_line.
 
@@ -168,7 +172,7 @@ def add_line(doc_id):
 
 
 @bp.route("/<int:doc_id>/lines/<int:line_id>/delete", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required(*BILLING_TEAMS)
 def delete_line(doc_id, line_id):
     """Action: remove a line from a Draft invoice. DELETE on doc_line."""
     invoice = get_invoice(doc_id)
@@ -183,7 +187,7 @@ def delete_line(doc_id, line_id):
 
 # ------------------------------------------------------------- submit and cancel
 @bp.route("/<int:doc_id>/submit", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required(*BILLING_TEAMS)
 def submit(doc_id):
     """Action: submit a Draft invoice. UPDATE status. After this it can be paid and the shipment can be Billed."""
     invoice = get_invoice(doc_id)
@@ -198,7 +202,7 @@ def submit(doc_id):
 
 
 @bp.route("/<int:doc_id>/cancel", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required(*BILLING_TEAMS)
 def cancel(doc_id):
     """Action: cancel an invoice. UPDATE status. Frees the shipment to be billed again.
 

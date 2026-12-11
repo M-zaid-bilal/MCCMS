@@ -31,7 +31,7 @@ CREATE UNIQUE INDEX uq_branch_head_office ON branch (company_id) WHERE is_head_o
 CREATE TABLE employee (
   employee_id serial PRIMARY KEY,
   full_name   varchar(100) NOT NULL,
-  team        varchar(12)  NOT NULL CHECK (team IN ('CSM','Operations','Field','Management')),
+  team        varchar(12)  NOT NULL CHECK (team IN ('CSM','Operations','Field','Accounts','Management')),
   phone       varchar(20)  NOT NULL,
   email       varchar(120) NOT NULL UNIQUE,
   hire_date   date NOT NULL,
@@ -230,7 +230,7 @@ CREATE TABLE shipment_status (
   direction    varchar(6)  NOT NULL CHECK (direction IN ('Import','Export')),
   status       varchar(30) NOT NULL,
   seq_no       smallint    NOT NULL CHECK (seq_no >= 1),
-  owning_team  varchar(12) NOT NULL CHECK (owning_team IN ('CSM','Operations','Field','Management')),
+  owning_team  varchar(12) NOT NULL CHECK (owning_team IN ('CSM','Operations','Field','Accounts','Management')),
   PRIMARY KEY (direction, status),
   UNIQUE (direction, seq_no)
 );
@@ -1131,7 +1131,7 @@ INSERT INTO shipment_status (direction, status, seq_no, owning_team) VALUES
  ('Import','Customs Cleared',    6,'Operations'),
  ('Import','DO Obtained',        7,'Operations'),
  ('Import','Gate Out',           8,'Field'),
- ('Import','Billed',             9,'CSM'),
+ ('Import','Billed',             9,'Accounts'),
  ('Import','Closed',            10,'CSM');
 
 -- Export: same 10-stage structure with outbound wording at stages 4 and 8
@@ -1144,7 +1144,7 @@ INSERT INTO shipment_status (direction, status, seq_no, owning_team) VALUES
  ('Export','Customs Cleared',           6,'Operations'),
  ('Export','DO Obtained',               7,'Operations'),
  ('Export','Arrived at Destination',    8,'Field'),
- ('Export','Billed',                    9,'CSM'),
+ ('Export','Billed',                    9,'Accounts'),
  ('Export','Closed',                   10,'CSM');
 
 INSERT INTO currency VALUES ('PKR','Pakistani Rupee',2), ('USD','US Dollar',2);

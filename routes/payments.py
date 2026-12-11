@@ -20,7 +20,7 @@ METHODS = ["Cash", "Bank Transfer", "Cheque", "Pay Order", "Demand Draft", "PSID
 
 
 @bp.route("/")
-@team_required("CSM", "Management")
+@team_required("Accounts", "Management")
 def list_payments():
     """Screen: Payments. READ open documents and payment history; form to record a payment."""
     open_documents = db.query(
@@ -56,7 +56,7 @@ def list_payments():
 
 
 @bp.route("/", methods=["POST"])
-@team_required("CSM", "Management")
+@team_required("Accounts", "Management")
 def record_payment():
     """Action: record a payment. CREATE via the stored procedure sp_record_payment.
 

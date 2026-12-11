@@ -26,7 +26,8 @@ VALUES
   ('Hina Siddiqui', 'CSM',        '+92-300-2100005', 'hina.siddiqui@maalbardaar.pk', '2023-09-01', 1, true),
   ('Sana Tariq',    'Operations', '+92-300-2100002', 'sana.tariq@maalbardaar.pk',    '2023-06-15', 2, true),
   ('Kamran Raza',   'Field',      '+92-300-2100003', 'kamran.raza@maalbardaar.pk',   '2024-01-10', 2, true),
-  ('Ayesha Siddiq', 'Management', '+92-300-2100004', 'ayesha.siddiq@maalbardaar.pk', '2022-08-01', 1, true)
+  ('Ayesha Siddiq', 'Management', '+92-300-2100004', 'ayesha.siddiq@maalbardaar.pk', '2022-08-01', 1, true),
+  ('Faraz Qureshi', 'Accounts',   '+92-300-2100006', 'faraz.qureshi@maalbardaar.pk', '2024-04-01', 1, true)
 ON CONFLICT (email) DO NOTHING;
 
 -- Demo login password for every demo employee: Demo@1234

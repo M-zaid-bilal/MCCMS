@@ -20,10 +20,10 @@
   {% if s.containers %}
   <a class="button" href="{{ url_for('containers.show', shipment_id=s.shipment_id) }}">Containers ({{ s.containers }})</a>
   {% endif %}
-  {% if session.team in ('CSM', 'Management') %}
+  {% if session.team in ('CSM', 'Accounts', 'Management') %}
     {% if s.invoice_id %}
       <a class="button" href="{{ url_for('invoices.detail', doc_id=s.invoice_id) }}">Invoice {{ s.invoice_no }} ({{ s.invoice_status }})</a>
-    {% elif current.seq_no >= 8 %}
+    {% elif current.seq_no >= 8 and session.team in ('Accounts', 'Management') %}
       {# stage 8 = Gate Out (import) / Arrived at Destination (export): the earliest stage that can be billed (BR16) #}
       <form method="post" class="inline" action="{{ url_for('invoices.raise_invoice') }}">{{ csrf_field() }}
         <input type="hidden" name="shipment_id" value="{{ s.shipment_id }}">
