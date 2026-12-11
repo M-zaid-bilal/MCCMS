@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}MCCMS{% endblock %} - MCCMS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="{{ url_for('dashboard') }}">MCCMS</a>
+    {% if session.employee_id %}
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <span class="spacer"></span>
+      <span>{{ session.full_name }} ({{ session.team }})</span>
+      <a href="{{ url_for('logout') }}">Log out</a>
+    {% endif %}
+  </nav>
+
+  <main>
+    {# messages set with flash() in app.py / routes #}
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="flash {{ category }}">{{ message }}</p>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
