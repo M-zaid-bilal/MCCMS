@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Edit document{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('documents.list_documents', shipment_id=s.shipment_id) }}">&larr; Back to documents of {{ s.job_no }}</a></p>
+<h1>Edit document</h1>
+<p>Saving resets the review to <strong>Pending</strong>, because a changed document must be checked again.</p>
+
+<form method="post" class="wide">
+  <fieldset>
+    <label for="doc_type">Type *</label>
+    <select name="doc_type" id="doc_type">
+      {% for t in doc_types %}<option value="{{ t }}" {% if f.get('doc_type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+    <label for="doc_number">Number *</label>
+    <input type="text" name="doc_number" id="doc_number" maxlength="50" value="{{ f.get('doc_number', '') }}">
+    <label for="issue_date">Issue date *</label>
+    <input type="date" name="issue_date" id="issue_date" value="{{ f.get('issue_date', '') }}">
+    <label for="received_on">Received on *</label>
+    <input type="date" name="received_on" id="received_on" value="{{ f.get('received_on', '') }}">
+    <label for="file_url">File link *</label>
+    <input type="text" name="file_url" id="file_url" maxlength="255" value="{{ f.get('file_url', '') }}">
+    <button type="submit">Save changes</button>
+  </fieldset>
+</form>
+{% endblock %}

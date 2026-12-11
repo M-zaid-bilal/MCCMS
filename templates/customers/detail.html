@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ c.party_name }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('customers.list_customers') }}">&larr; All customers</a></p>
+<h1>{{ c.party_name }}</h1>
+
+{% if session.team == 'Management' %}
+<div class="actions">
+  <a class="button" href="{{ url_for('customers.edit_customer', party_id=c.party_id) }}">Edit</a>
+  <form method="post" action="{{ url_for('customers.delete_customer', party_id=c.party_id) }}" class="inline"
+        onsubmit="return confirm('Delete this customer permanently?');">
+    <button type="submit" class="danger">Delete</button>
+  </form>
+</div>
+{% endif %}
+
+<table class="details">
+  <tr><th>Kind</th><td>{{ c.party_kind }}</td><th>Status</th>
+      <td>{{ c.status }}{% if c.status_changed_by %} <small>(changed by {{ c.status_changed_by }})</small>{% endif %}</td></tr>
+  <tr><th>NTN</th><td>{{ c.ntn or '' }}</td><th>GST no.</th><td>{{ c.gst_no or '' }}</td></tr>
+  <tr><th>Country</th><td>{{ c.country }}</td><th>Record</th><td>{{ 'Active' if c.is_active else 'Inactive' }}</td></tr>
+  <tr><th>Demand format</th><td>{{ c.demand_format }}</td><th>Account manager</th><td>{{ c.account_manager or '' }}</td></tr>
+</table>
+
+<h2>Contracts</h2>
+<table>
+  <tr><th>Valid from</th><th>Valid to</th><th>Billing</th><th>Agency fee</th><th>Margin %</th><th>Terms (days)</th><th>Status</th></tr>
+  {% for k in contracts %}
+  <tr><td>{{ k.start_date }}</td><td>{{ k.end_date }}</td><td>{{ k.billing_basis }}</td>
+      <td>{{ k.agency_fee }}</td><td>{{ k.margin_percent }}</td><td>{{ k.payment_terms_days }}</td><td>{{ k.status }}</td></tr>
+  {% else %}<tr><td colspan="7">No contracts.</td></tr>{% endfor %}
+</table>
+
+<h2>Shipments</h2>
+<table>
+  <tr><th>Job no.</th><th>Direction</th><th>Mode</th><th>Status</th></tr>
+  {% for s in shipments %}
+  <tr><td><a href="{{ url_for('shipments.detail', shipment_id=s.shipment_id) }}">{{ s.job_no }}</a></td>
+      <td>{{ s.direction }}</td><td>{{ s.mode }}</td><td>{{ s.status }}</td></tr>
+  {% else %}<tr><td colspan="4">No shipments.</td></tr>{% endfor %}
+</table>
+
+<h2>Contacts</h2>
+<table>
+  <tr><th>Name</th><th>Phone</th><th>Email</th><th>Primary</th>{% if session.team == 'Management' %}<th></th>{% endif %}</tr>
+  {% for p in contacts %}
+  <tr><td>{{ p.contact_name }}</td><td>{{ p.phone or '' }}</td><td>{{ p.email or '' }}</td>
+      <td>{{ 'Yes' if p.is_primary else '' }}</td>
+      {% if session.team == 'Management' %}
+      <td><form method="post" class="inline" action="{{ url_for('customers.delete_contact', party_id=c.party_id, contact_id=p.contact_id) }}"
+                onsubmit="return confirm('Delete this contact?');"><button type="submit" class="danger small">Delete</button></form></td>
+      {% endif %}</tr>
+  {% else %}<tr><td colspan="5">No contacts.</td></tr>{% endfor %}
+</table>
+
+{% if session.team == 'Management' %}
+<form method="post" action="{{ url_for('customers.add_contact', party_id=c.party_id) }}" class="box">
+  <strong>Add contact</strong>
+  <input type="text" name="contact_name" placeholder="Name *" maxlength="100">
+  <input type="text" name="phone" placeholder="Phone" maxlength="20">
+  <input type="text" name="email" placeholder="Email" maxlength="120">
+  <label class="check"><input type="checkbox" name="is_primary"> Primary</label>
+  <button type="submit">Add contact</button>
+</form>
+{% endif %}
+
+<h2>Addresses</h2>
+<table>
+  <tr><th>Type</th><th>Address</th><th>City</th><th>Country</th><th>Primary</th>{% if session.team == 'Management' %}<th></th>{% endif %}</tr>
+  {% for a in addresses %}
+  <tr><td>{{ a.address_type }}</td><td>{{ a.line_1 }}{% if a.line_2 %}, {{ a.line_2 }}{% endif %}</td>
+      <td>{{ a.city }}</td><td>{{ a.country }}</td><td>{{ 'Yes' if a.is_primary else '' }}</td>
+      {% if session.team == 'Management' %}
+      <td><form method="post" class="inline" action="{{ url_for('customers.delete_address', party_id=c.party_id, address_id=a.address_id) }}"
+                onsubmit="return confirm('Delete this address?');"><button type="submit" class="danger small">Delete</button></form></td>
+      {% endif %}</tr>
+  {% else %}<tr><td colspan="6">No addresses.</td></tr>{% endfor %}
+</table>
+
+{% if session.team == 'Management' %}
+<form method="post" action="{{ url_for('customers.add_address', party_id=c.party_id) }}" class="box">
+  <strong>Add address</strong>
+  <select name="address_type">
+    <option value="Billing">Billing</option><option value="Shipping">Shipping</option><option value="Office">Office</option>
+  </select>
+  <input type="text" name="line_1" placeholder="Address line 1 *" maxlength="150">
+  <input type="text" name="line_2" placeholder="Line 2" maxlength="150">
+  <input type="text" name="city" placeholder="City *" maxlength="80">
+  <input type="text" name="country" placeholder="Country *" value="Pakistan" maxlength="60">
+  <label class="check"><input type="checkbox" name="is_primary"> Primary</label>
+  <button type="submit">Add address</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -11,6 +11,9 @@
     {% if session.employee_id %}
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('shipments.list_shipments') }}">Shipments</a>
+      {% if session.team in ('Management', 'CSM') %}
+        <a href="{{ url_for('customers.list_customers') }}">Customers</a>
+      {% endif %}
       <span class="spacer"></span>
       <span>{{ session.full_name }} ({{ session.team }})</span>
       <a href="{{ url_for('logout') }}">Log out</a>

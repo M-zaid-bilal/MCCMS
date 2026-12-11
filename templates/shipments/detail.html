@@ -14,6 +14,8 @@
   {% endfor %}
 </ol>
 
+<p class="actions"><a class="button" href="{{ url_for('documents.list_documents', shipment_id=s.shipment_id) }}">Documents ({{ s.doc_count }})</a></p>
+
 {# Next status button #}
 <div class="box">
   {% if next_stage is none %}

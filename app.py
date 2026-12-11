@@ -9,7 +9,7 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 
 import db
 from auth import login_required
-from routes import shipments
+from routes import customers, documents, shipments
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-only-secret")
@@ -19,6 +19,8 @@ app.teardown_appcontext(db.close_conn)
 
 # Each group of screens lives in its own file under routes/.
 app.register_blueprint(shipments.bp)
+app.register_blueprint(documents.bp)
+app.register_blueprint(customers.bp)
 
 
 @app.after_request
@@ -101,8 +103,70 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    # Placeholder: the real dashboard (shipments by stage etc.) is the next screen.
-    return render_template("dashboard.html")
+    """Screen: Dashboard. READ only. What is shown depends on the logged-in team."""
+    team = session["team"]
+
+    # everyone: how many shipments are at each stage (statuses in lifecycle order, zeros included)
+    by_stage = db.query(
+        """
+        SELECT x.status, count(s.shipment_id) AS shipments
+          FROM (SELECT status, min(seq_no) AS seq FROM shipment_status GROUP BY status) x
+          LEFT JOIN shipment s ON s.status = x.status
+         GROUP BY x.status, x.seq ORDER BY x.seq, x.status
+        """)
+
+    # everyone: shipments whose NEXT stage belongs to the user's team (Management sees all)
+    work = db.query(
+        """
+        SELECT s.shipment_id, s.job_no, p.party_name AS customer, s.status,
+               nxt.status AS next_status, nxt.owning_team, count(*) OVER () AS total
+          FROM shipment s
+          JOIN shipment_status cur ON cur.direction = s.direction AND cur.status = s.status
+          JOIN shipment_status nxt ON nxt.direction = s.direction AND nxt.seq_no = cur.seq_no + 1
+          JOIN contract k ON k.contract_id = s.contract_id
+          JOIN party p ON p.party_id = k.customer_id
+         WHERE %s = 'Management' OR nxt.owning_team = %s
+         ORDER BY s.job_no LIMIT 10
+        """, (team, team))
+
+    data = {"by_stage": by_stage, "work": work}
+
+    if team in ("CSM", "Management"):
+        # documents that still need a decision, discrepancies first
+        data["docs"] = db.query(
+            """
+            SELECT s.shipment_id, s.job_no, d.doc_type, d.doc_number, d.review_status,
+                   count(*) OVER () AS total
+              FROM shipment_document d JOIN shipment s USING (shipment_id)
+             WHERE d.review_status <> 'Verified'
+             ORDER BY (d.review_status = 'Discrepancy') DESC, d.received_on, d.document_id LIMIT 8
+            """)
+        # containers that left the port but have not gone back to the shipping line
+        data["containers_out"] = db.query(
+            """
+            SELECT s.shipment_id, s.job_no, c.container_no, current_date - c.gate_out_date AS days_out,
+                   count(*) OVER () AS total
+              FROM container c JOIN shipment s USING (shipment_id)
+             WHERE c.gate_out_date IS NOT NULL AND c.empty_return_date IS NULL
+             ORDER BY c.gate_out_date, c.container_no LIMIT 8
+            """)
+
+    if team == "Management":
+        # money still to collect from customers (sales documents) and to pay out (everything else)
+        data["receivables"] = db.query(
+            """
+            SELECT coalesce(sum(t.grand_total), 0) AS billed, coalesce(sum(t.outstanding_amount), 0) AS outstanding
+              FROM v_document_totals t JOIN document_header h USING (doc_id)
+             WHERE h.doc_family = 'SALES' AND h.status <> 'Cancelled'
+            """, one=True)
+        data["payables"] = db.query(
+            """
+            SELECT coalesce(sum(t.grand_total), 0) AS billed, coalesce(sum(t.outstanding_amount), 0) AS outstanding
+              FROM v_document_totals t JOIN document_header h USING (doc_id)
+             WHERE h.doc_family <> 'SALES' AND h.status <> 'Cancelled'
+            """, one=True)
+
+    return render_template("dashboard.html", **data)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 
 import db
 from auth import login_required, team_required
+from forms import blank_to_none, missing_fields
 
 bp = Blueprint("shipments", __name__, url_prefix="/shipments")
 
@@ -51,7 +52,8 @@ def detail(shipment_id):
                ca.party_name AS clearing_agent,
                o.load_type, o.vessel_name, o.voyage_no, sl.party_name AS shipping_line,
                a.flight_no, al.party_name AS airline,
-               v.chargeable_qty, v.charge_unit, v.containers
+               v.chargeable_qty, v.charge_unit, v.containers,
+               (SELECT count(*) FROM shipment_document d WHERE d.shipment_id = s.shipment_id) AS doc_count
           FROM shipment s
           JOIN contract k ON k.contract_id = s.contract_id
           JOIN party p    ON p.party_id = k.customer_id
@@ -107,12 +109,6 @@ def advance(shipment_id):
 
 
 # ---------------------------------------------------------------- new shipment
-def blank_to_none(value):
-    """Empty form fields arrive as '' - the database needs NULL instead."""
-    value = (value or "").strip()
-    return value or None
-
-
 def new_shipment_lookups():
     """The drop-down lists for the New shipment form."""
     return {
@@ -178,7 +174,7 @@ def new_shipment():
         required.update({"container_no": "container number", "container_type_code": "container type",
                          "seal_no": "seal number", "tare_weight_kg": "container tare weight",
                          "cargo_weight_kg": "container cargo weight"})
-    missing = [label for name, label in required.items() if not blank_to_none(f.get(name))]
+    missing = missing_fields(f, required)
     if missing:
         flash("Please fill in: " + ", ".join(missing) + ".", "error")
         return show_new_shipment_form(f)

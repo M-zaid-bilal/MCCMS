@@ -4,4 +4,98 @@
 {% block content %}
 <h1>Dashboard</h1>
 <p>Welcome, {{ session.full_name }}. You are logged in as <strong>{{ session.team }}</strong>.</p>
+
+{% if receivables is defined %}
+<div class="cards">
+  <div class="card">
+    <h2>Receivables (customers owe us)</h2>
+    <p class="big">PKR {{ "{:,.2f}".format(receivables.outstanding) }}</p>
+    <p>outstanding of PKR {{ "{:,.2f}".format(receivables.billed) }} billed</p>
+  </div>
+  <div class="card">
+    <h2>Payables (we owe suppliers)</h2>
+    <p class="big">PKR {{ "{:,.2f}".format(payables.outstanding) }}</p>
+    <p>outstanding of PKR {{ "{:,.2f}".format(payables.billed) }} invoiced</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="cards">
+  <div class="card">
+    <h2>Shipments by stage</h2>
+    <table class="stages-table">
+      {% for st in by_stage %}
+      <tr>
+        <td>{{ st.status }}</td>
+        <td class="count">
+          {% if st.shipments %}
+            <a href="{{ url_for('shipments.list_shipments', status=st.status) }}">{{ st.shipments }}</a>
+          {% else %}0{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>{% if session.team == 'Management' %}Waiting for a status change{% else %}Waiting for {{ session.team }}{% endif %}</h2>
+    {% if work %}
+    <table>
+      <tr><th>Job</th><th>Customer</th><th>Now</th><th>Next</th></tr>
+      {% for w in work %}
+      <tr>
+        <td><a href="{{ url_for('shipments.detail', shipment_id=w.shipment_id) }}">{{ w.job_no }}</a></td>
+        <td>{{ w.customer }}</td><td>{{ w.status }}</td><td>{{ w.next_status }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if work[0].total > work|length %}
+      <p><small>Showing {{ work|length }} of {{ work[0].total }}.</small></p>
+    {% endif %}
+    {% else %}
+      <p>Nothing is waiting for your team.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if docs is defined %}
+<div class="cards">
+  <div class="card">
+    <h2>Documents needing review</h2>
+    {% if docs %}
+    <table>
+      <tr><th>Shipment</th><th>Document</th><th>Status</th></tr>
+      {% for d in docs %}
+      <tr>
+        <td><a href="{{ url_for('documents.list_documents', shipment_id=d.shipment_id) }}">{{ d.job_no }}</a></td>
+        <td>{{ d.doc_type }} {{ d.doc_number }}</td>
+        <td><span class="status {{ d.review_status|lower }}">{{ d.review_status }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if docs[0].total > docs|length %}<p><small>Showing {{ docs|length }} of {{ docs[0].total }}.</small></p>{% endif %}
+    {% else %}
+      <p>All recorded documents are verified.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Containers not yet returned</h2>
+    {% if containers_out %}
+    <table>
+      <tr><th>Shipment</th><th>Container</th><th>Days out</th></tr>
+      {% for c in containers_out %}
+      <tr>
+        <td><a href="{{ url_for('shipments.detail', shipment_id=c.shipment_id) }}">{{ c.job_no }}</a></td>
+        <td>{{ c.container_no }}</td><td>{{ c.days_out }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if containers_out[0].total > containers_out|length %}<p><small>Showing {{ containers_out|length }} of {{ containers_out[0].total }}.</small></p>{% endif %}
+    {% else %}
+      <p>No containers are waiting to be returned.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 {% endblock %}

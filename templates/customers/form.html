@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{% if party_id %}Edit customer{% else %}Add customer{% endif %}{% endblock %}
+
+{% block content %}
+<p><a href="{% if party_id %}{{ url_for('customers.detail', party_id=party_id) }}{% else %}{{ url_for('customers.list_customers') }}{% endif %}">&larr; Back</a></p>
+<h1>{% if party_id %}Edit customer{% else %}Add customer{% endif %}</h1>
+
+<form method="post" class="wide">
+  <fieldset>
+    <legend>Customer</legend>
+    <label for="party_name">Name *</label>
+    <input type="text" name="party_name" id="party_name" maxlength="150" value="{{ f.get('party_name', '') }}">
+
+    <label for="party_kind">Kind *</label>
+    <select name="party_kind" id="party_kind">
+      <option value="Organisation" {% if f.get('party_kind') == 'Organisation' %}selected{% endif %}>Organisation</option>
+      <option value="Individual" {% if f.get('party_kind') == 'Individual' %}selected{% endif %}>Individual</option>
+    </select>
+
+    <label for="ntn">NTN * (a customer must have one, rule BR1)</label>
+    <input type="text" name="ntn" id="ntn" maxlength="15" value="{{ f.get('ntn') or '' }}">
+
+    <label for="gst_no">GST no.</label>
+    <input type="text" name="gst_no" id="gst_no" maxlength="20" value="{{ f.get('gst_no') or '' }}">
+
+    <label for="country">Country *</label>
+    <input type="text" name="country" id="country" maxlength="60" value="{{ f.get('country', '') }}">
+
+    <label for="demand_format">Demand format *</label>
+    <select name="demand_format" id="demand_format">
+      {% for d in demand_formats %}
+        <option value="{{ d }}" {% if f.get('demand_format') == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="account_manager_id">Account manager</label>
+    <select name="account_manager_id" id="account_manager_id">
+      <option value="">-- none --</option>
+      {% for m in managers %}
+        <option value="{{ m.employee_id }}" {% if f.get('account_manager_id')|string == m.employee_id|string %}selected{% endif %}>{{ m.full_name }}</option>
+      {% endfor %}
+    </select>
+  </fieldset>
+
+  {% if party_id %}
+  <fieldset>
+    <legend>Status</legend>
+    <label for="status">Status *</label>
+    <select name="status" id="status">
+      <option value="Active" {% if f.get('status') == 'Active' %}selected{% endif %}>Active</option>
+      <option value="Blacklisted" {% if f.get('status') == 'Blacklisted' %}selected{% endif %}>Blacklisted (cannot open new shipments)</option>
+    </select>
+    <label><input type="checkbox" name="is_active" {% if f.get('is_active') %}checked{% endif %}> Customer record is active</label>
+  </fieldset>
+  {% endif %}
+
+  <button type="submit">{% if party_id %}Save changes{% else %}Add customer{% endif %}</button>
+</form>
+{% endblock %}

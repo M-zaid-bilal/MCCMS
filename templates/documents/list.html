@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Documents {{ s.job_no }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('shipments.detail', shipment_id=s.shipment_id) }}">&larr; Back to shipment {{ s.job_no }}</a></p>
+<h1>Documents &ndash; {{ s.job_no }}</h1>
+
+{# BR6: these three must be Verified before the shipment can move to Demand Sent #}
+<div class="box">
+  <strong>Needed before "Demand Sent" (rule BR6):</strong>
+  <span class="tick {{ 'yes' if core.bl else 'no' }}">{{ '✓' if core.bl else '✗' }}
+    {{ 'Air Waybill' if s.mode == 'Air' else 'Bill of Lading' }} verified</span>
+  <span class="tick {{ 'yes' if core.invoice else 'no' }}">{{ '✓' if core.invoice else '✗' }}
+    Commercial invoice verified</span>
+  <span class="tick {{ 'yes' if core.packing else 'no' }}">{{ '✓' if core.packing else '✗' }}
+    Packing list verified</span>
+</div>
+
+<table>
+  <tr><th>Type</th><th>Number</th><th>Issued</th><th>Received</th><th>File</th><th>Review</th>
+      {% if can_edit %}<th>Action</th>{% endif %}</tr>
+  {% for d in documents %}
+  <tr>
+    <td>{{ d.doc_type }}</td>
+    <td>{{ d.doc_number }}</td>
+    <td>{{ d.issue_date }}</td>
+    <td>{{ d.received_on }}</td>
+    <td>{% if d.file_url.startswith(('http://', 'https://')) %}<a href="{{ d.file_url }}" target="_blank" rel="noopener noreferrer">open</a>{% else %}{{ d.file_url }}{% endif %}</td>
+    <td>
+      <span class="status {{ d.review_status|lower }}">{{ d.review_status }}</span>
+      {% if d.reviewed_by %}<br><small>by {{ d.reviewed_by }}, {{ d.reviewed_on }}</small>{% endif %}
+      {% if d.discrepancy_note %}<br><small>Note: {{ d.discrepancy_note }}</small>{% endif %}
+    </td>
+    {% if can_edit %}
+    <td>
+      <form method="post" class="inline" action="{{ url_for('documents.review_document', shipment_id=s.shipment_id, document_id=d.document_id) }}">
+        <input type="text" name="note" placeholder="Note (needed for discrepancy)" class="narrow">
+        <button type="submit" name="decision" value="Verified" class="small">Verify</button>
+        <button type="submit" name="decision" value="Discrepancy" class="danger small">Discrepancy</button>
+      </form>
+      <a href="{{ url_for('documents.edit_document', shipment_id=s.shipment_id, document_id=d.document_id) }}">Edit</a>
+    </td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="7">No documents recorded yet.</td></tr>
+  {% endfor %}
+</table>
+
+{% if can_edit %}
+<form method="post" action="{{ url_for('documents.add_document', shipment_id=s.shipment_id) }}" class="wide">
+  <fieldset>
+    <legend>Add document</legend>
+    <label for="doc_type">Type *</label>
+    <select name="doc_type" id="doc_type">
+      {% for t in doc_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+    </select>
+    <label for="doc_number">Number *</label>
+    <input type="text" name="doc_number" id="doc_number" maxlength="50">
+    <label for="issue_date">Issue date *</label>
+    <input type="date" name="issue_date" id="issue_date" value="{{ today }}">
+    <label for="received_on">Received on *</label>
+    <input type="date" name="received_on" id="received_on" value="{{ today }}">
+    <label for="file_url">File link (e.g. Google Drive) *</label>
+    <input type="text" name="file_url" id="file_url" maxlength="255" placeholder="https://...">
+    <button type="submit">Add document</button>
+  </fieldset>
+</form>
+{% else %}
+<p><small>Only CSM and Management can add or review documents.</small></p>
+{% endif %}
+{% endblock %}

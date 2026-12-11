@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+
+{% block content %}
+<h1>Customers</h1>
+
+{% if session.team == 'Management' %}
+  <p class="actions"><a class="button" href="{{ url_for('customers.new_customer') }}">+ Add customer</a></p>
+{% endif %}
+
+<form method="get" class="filters">
+  <input type="text" name="q" value="{{ q }}" placeholder="Name or NTN">
+  <select name="status">
+    <option value="">All statuses</option>
+    <option value="Active" {% if status == 'Active' %}selected{% endif %}>Active</option>
+    <option value="Blacklisted" {% if status == 'Blacklisted' %}selected{% endif %}>Blacklisted</option>
+  </select>
+  <button type="submit">Filter</button>
+  <a href="{{ url_for('customers.list_customers') }}">Clear</a>
+</form>
+
+<p>{{ customers|length }} customer(s)</p>
+
+<table>
+  <tr><th>Name</th><th>NTN</th><th>Country</th><th>Status</th><th>Account manager</th>
+      <th>Contracts</th><th>Shipments</th></tr>
+  {% for c in customers %}
+  <tr>
+    <td><a href="{{ url_for('customers.detail', party_id=c.party_id) }}">{{ c.party_name }}</a>
+        {% if not c.is_active %}<small>(inactive)</small>{% endif %}</td>
+    <td>{{ c.ntn or '' }}</td>
+    <td>{{ c.country }}</td>
+    <td>{{ c.status }}</td>
+    <td>{{ c.account_manager or '' }}</td>
+    <td>{{ c.contracts }}</td>
+    <td>{{ c.shipments }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7">No customers match.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

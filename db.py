@@ -65,13 +65,26 @@ FRIENDLY_MESSAGES = {
     "shipment_job_no_key": "That job number already exists. Please try again.",
     "container_container_no_check": "Container number must be 3 letters, then U, J or Z, then 7 digits (e.g. MSKU1234567).",
     "uq_one_bill_per_shipment": "This shipment already has a bill.",
+    "party_ntn_key": "That NTN already belongs to another party.",
+    "customer_check": "A blacklisted customer must name the employee who blacklisted it.",
+    "contact_check": "Enter a phone number or an email address for the contact.",
+    "shipment_document_check": "BR8: a document with a discrepancy needs a note explaining it.",
+    "shipment_document_check1": "A reviewed document needs a reviewer and a review date.",
+    "shipment_document_check2": "The received date cannot be before the issue date.",
+    "shipment_document_shipment_id_doc_type_doc_number_key":
+        "That document (same type and number) is already recorded for this shipment.",
 }
 
 
 def error_message(error):
     """Text to show the user for a psycopg2 error."""
-    return (FRIENDLY_MESSAGES.get(error.diag.constraint_name)
-            or error.diag.message_primary or str(error))
+    if error.diag.constraint_name in FRIENDLY_MESSAGES:
+        return FRIENDLY_MESSAGES[error.diag.constraint_name]
+    # foreign-key error while deleting: some other record still points at this one
+    if (error.pgcode == "23503"
+            and (error.diag.message_primary or "").startswith("update or delete on table")):
+        return "It cannot be deleted because other records (for example contracts, shipments or documents) still use it."
+    return error.diag.message_primary or str(error)
 
 
 def commit():
