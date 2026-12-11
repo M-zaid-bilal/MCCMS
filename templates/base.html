@@ -10,6 +10,7 @@
     <a class="brand" href="{{ url_for('dashboard') }}">MCCMS</a>
     {% if session.employee_id %}
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('shipments.list_shipments') }}">Shipments</a>
       <span class="spacer"></span>
       <span>{{ session.full_name }} ({{ session.team }})</span>
       <a href="{{ url_for('logout') }}">Log out</a>

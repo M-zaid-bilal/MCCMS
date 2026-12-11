@@ -941,6 +941,172 @@ SELECT h.doc_id, h.doc_no, sum(l.amount) AS subtotal, sum(l.tax_amount) AS tax_t
  GROUP BY h.doc_id, h.doc_no;
 
 -- =====================================================================
+-- STORED PROCEDURES (called from the application with CALL)
+-- =====================================================================
+
+-- 1. Move a shipment to its next lifecycle status.
+--    The trigger trg_shipment_status still enforces the business gates (BR6, BR9, BR12...)
+--    and writes shipment_status_log; this procedure picks the next status, checks that the
+--    acting employee's team owns that stage (Management may do any stage) and sets the
+--    session variable the trigger reads.
+CREATE PROCEDURE sp_advance_shipment(p_shipment_id int, p_employee_id int)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_dir varchar; v_status varchar; v_team varchar; v_next varchar; v_owner varchar;
+BEGIN
+  SELECT direction, status INTO v_dir, v_status
+    FROM shipment WHERE shipment_id = p_shipment_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shipment % does not exist', p_shipment_id;
+  END IF;
+
+  SELECT team INTO v_team FROM employee WHERE employee_id = p_employee_id AND is_active;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Employee % is not an active employee', p_employee_id;
+  END IF;
+
+  SELECT n.status, n.owning_team INTO v_next, v_owner
+    FROM shipment_status c
+    JOIN shipment_status n ON n.direction = c.direction AND n.seq_no = c.seq_no + 1
+   WHERE c.direction = v_dir AND c.status = v_status;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shipment is already at its last status (%)', v_status;
+  END IF;
+
+  IF v_team NOT IN (v_owner, 'Management') THEN
+    RAISE EXCEPTION 'Moving to "%" is done by the % team', v_next, v_owner;
+  END IF;
+
+  PERFORM set_config('mccms.employee_id', p_employee_id::text, true);
+  UPDATE shipment SET status = v_next WHERE shipment_id = p_shipment_id;
+END $$;
+
+-- 2. Raise the sales invoice (bill) for a shipment.
+--    Takes the next number from number_series, copies the latest quotation's estimate lines
+--    and duty calculation as the starting point, and returns the new doc_id in p_doc_id.
+--    BR16 (only after Gate Out) and "one bill per shipment" are enforced by the trigger
+--    trg_sales_invoice and the index uq_one_bill_per_shipment.
+CREATE PROCEDURE sp_raise_invoice(p_shipment_id int, p_employee_id int, INOUT p_doc_id int)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_ship record; v_series varchar; v_n int; v_doc_no varchar; v_quote int;
+BEGIN
+  SELECT s.job_no, s.branch_id, k.customer_id, k.payment_terms_days INTO v_ship
+    FROM shipment s JOIN contract k USING (contract_id)
+   WHERE s.shipment_id = p_shipment_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Shipment % does not exist', p_shipment_id;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM employee WHERE employee_id = p_employee_id AND is_active) THEN
+    RAISE EXCEPTION 'Employee % is not an active employee', p_employee_id;
+  END IF;
+
+  -- next free invoice number (skips numbers already used, e.g. by seed data)
+  SELECT series_code, next_number INTO v_series, v_n
+    FROM number_series WHERE doc_type = 'SALES_INVOICE' ORDER BY series_code LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No number series is defined for SALES_INVOICE';
+  END IF;
+  LOOP
+    v_doc_no := v_series || '-' || lpad(v_n::text, 4, '0');
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM document_header WHERE doc_no = v_doc_no);
+    v_n := v_n + 1;
+  END LOOP;
+  UPDATE number_series SET next_number = v_n + 1
+   WHERE series_code = v_series AND doc_type = 'SALES_INVOICE';
+
+  -- latest non-cancelled quotation (demand) for this shipment, if any
+  SELECT q.doc_id INTO v_quote
+    FROM quotation q JOIN document_header h USING (doc_id)
+   WHERE h.shipment_id = p_shipment_id AND h.status <> 'Cancelled'
+   ORDER BY q.version DESC LIMIT 1;
+
+  INSERT INTO document_header (doc_type, doc_family, doc_no, series_code, doc_date, due_date,
+                               shipment_id, party_id, branch_id, currency_code, exchange_rate,
+                               payment_terms_days, status, source_doc_id, remarks)
+  VALUES ('SALES_INVOICE', 'SALES', v_doc_no, v_series, current_date,
+          current_date + coalesce(v_ship.payment_terms_days, 0),
+          p_shipment_id, v_ship.customer_id, v_ship.branch_id, 'PKR', 1,
+          v_ship.payment_terms_days, 'Draft', v_quote, 'Invoice for ' || v_ship.job_no)
+  RETURNING doc_id INTO p_doc_id;
+
+  INSERT INTO sales_invoice (doc_id, doc_type, quotation_doc_id)
+  VALUES (p_doc_id, 'SALES_INVOICE', v_quote);
+
+  IF v_quote IS NOT NULL THEN
+    INSERT INTO doc_line (doc_id, line_no, item_id, shipment_item_id, container_no, payee_supplier_id,
+                          entered_by, description, qty, uom, rate, tax_rate_id, tax_amount, incurred_on)
+    SELECT p_doc_id, line_no, item_id, shipment_item_id, container_no, payee_supplier_id,
+           p_employee_id, description, qty, uom, rate, tax_rate_id, tax_amount, incurred_on
+      FROM doc_line WHERE doc_id = v_quote ORDER BY line_no;
+
+    INSERT INTO doc_item_calc (doc_id, doc_type, shipment_item_id, cfr_usd, freight_usd, insured_usd,
+                               landing_usd, import_value_pkr, cd_pkr, acd_pkr, st_pkr, it_pkr,
+                               excise_pkr, total_duty_pkr)
+    SELECT p_doc_id, 'SALES_INVOICE', shipment_item_id, cfr_usd, freight_usd, insured_usd,
+           landing_usd, import_value_pkr, cd_pkr, acd_pkr, st_pkr, it_pkr, excise_pkr, total_duty_pkr
+      FROM doc_item_calc WHERE doc_id = v_quote;
+  END IF;
+END $$;
+
+-- 3. Record a payment against a document and allocate it to the document's lines.
+--    The payment kind comes from the document: sales documents take a Receipt from the
+--    customer, purchase documents a Payment to the supplier. The amount is spread over the
+--    lines in line order, oldest unpaid first. Returns the new payment_id in p_payment_id.
+--    The triggers trg_payment_party and trg_payment_alloc check each insert.
+CREATE PROCEDURE sp_record_payment(p_doc_id int, p_method varchar, p_instrument_no varchar,
+                                   p_amount numeric, p_paid_on date, p_bank_account_id int,
+                                   INOUT p_payment_id int)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_doc record; v_owed numeric; v_left numeric; v_line record; v_part numeric;
+BEGIN
+  SELECT doc_family, party_id, currency_code, exchange_rate, status INTO v_doc
+    FROM document_header WHERE doc_id = p_doc_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Document % does not exist', p_doc_id;
+  END IF;
+  IF v_doc.status = 'Cancelled' THEN
+    RAISE EXCEPTION 'A cancelled document cannot be paid';
+  END IF;
+  IF v_doc.party_id IS NULL THEN
+    RAISE EXCEPTION 'This document has no customer or supplier to pay';
+  END IF;
+
+  SELECT outstanding_amount INTO v_owed FROM v_document_totals WHERE doc_id = p_doc_id;
+  IF v_owed IS NULL THEN
+    RAISE EXCEPTION 'This document has no lines to pay';
+  END IF;
+  IF p_amount > v_owed THEN
+    RAISE EXCEPTION 'Payment % is more than the outstanding amount %', p_amount, v_owed;
+  END IF;
+
+  INSERT INTO payment (payment_kind, party_id, bank_account_id, method, instrument_no,
+                       currency_code, exchange_rate, amount, paid_on)
+  VALUES (CASE WHEN v_doc.doc_family = 'SALES' THEN 'Receipt' ELSE 'Payment' END,
+          v_doc.party_id, p_bank_account_id, p_method, p_instrument_no,
+          v_doc.currency_code, v_doc.exchange_rate, p_amount, p_paid_on)
+  RETURNING payment_id INTO p_payment_id;
+
+  v_left := p_amount;
+  FOR v_line IN
+    SELECT l.line_id,
+           l.amount + l.tax_amount - coalesce(sum(a.allocated_amount), 0) AS due
+      FROM doc_line l LEFT JOIN payment_allocation a ON a.line_id = l.line_id
+     WHERE l.doc_id = p_doc_id
+     GROUP BY l.line_id, l.line_no, l.amount, l.tax_amount
+    HAVING l.amount + l.tax_amount - coalesce(sum(a.allocated_amount), 0) > 0
+     ORDER BY l.line_no
+  LOOP
+    v_part := least(v_left, v_line.due);
+    INSERT INTO payment_allocation (payment_id, line_id, allocated_amount)
+    VALUES (p_payment_id, v_line.line_id, v_part);
+    v_left := v_left - v_part;
+    EXIT WHEN v_left <= 0;
+  END LOOP;
+END $$;
+
+-- =====================================================================
 -- SEED DATA (PKR and USD only)
 -- =====================================================================
 INSERT INTO company (company_name, ntn) VALUES ('Maalbardaar Logistics', '0000000-0');

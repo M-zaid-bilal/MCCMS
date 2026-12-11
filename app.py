@@ -9,12 +9,16 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 
 import db
 from auth import login_required
+from routes import shipments
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-only-secret")
 
 # Close the database connection when each request ends.
 app.teardown_appcontext(db.close_conn)
+
+# Each group of screens lives in its own file under routes/.
+app.register_blueprint(shipments.bp)
 
 
 @app.after_request

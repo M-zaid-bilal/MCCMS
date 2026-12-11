@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ s.job_no }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('shipments.list_shipments') }}">&larr; All shipments</a></p>
+<h1>{{ s.job_no }} &ndash; {{ s.customer }}</h1>
+
+{# progress bar: one box per lifecycle stage #}
+<ol class="stages">
+  {% for st in stages %}
+    <li class="{% if st.seq_no < current.seq_no %}done{% elif st.seq_no == current.seq_no %}current{% endif %}">
+      {{ st.seq_no }}. {{ st.status }}<br><small>{{ st.owning_team }}</small>
+    </li>
+  {% endfor %}
+</ol>
+
+{# Next status button #}
+<div class="box">
+  {% if next_stage is none %}
+    <p>This shipment is at its final status (<strong>{{ s.status }}</strong>).</p>
+  {% elif can_advance %}
+    <form method="post" action="{{ url_for('shipments.advance', shipment_id=s.shipment_id) }}">
+      <p>Current status: <strong>{{ s.status }}</strong></p>
+      <button type="submit">Next status: {{ next_stage.status }}</button>
+    </form>
+  {% else %}
+    <p>Current status: <strong>{{ s.status }}</strong>.
+       The next step, <strong>{{ next_stage.status }}</strong>, is done by the
+       {{ next_stage.owning_team }} team.</p>
+  {% endif %}
+</div>
+
+<h2>Details</h2>
+<table class="details">
+  <tr><th>Customer</th><td>{{ s.customer }} ({{ s.billing_basis }} billing)</td>
+      <th>CSM</th><td>{{ s.csm_name }}</td></tr>
+  <tr><th>Direction</th><td>{{ s.direction }}</td>
+      <th>Mode</th><td>{{ s.mode }}{% if s.load_type %} / {{ s.load_type }}{% endif %}</td></tr>
+  <tr><th>Origin</th><td>{{ s.origin_port or '' }}</td>
+      <th>Destination</th><td>{{ s.dest_port or '' }}</td></tr>
+  <tr><th>ETA</th><td>{{ s.eta or '' }}</td>
+      <th>Arrival date</th><td>{{ s.arrival_date or '' }}</td></tr>
+  {% if s.mode == 'Ocean' %}
+  <tr><th>Shipping line</th><td>{{ s.shipping_line or '' }}</td>
+      <th>Vessel / voyage</th><td>{{ s.vessel_name or '' }} {{ s.voyage_no or '' }}</td></tr>
+  {% else %}
+  <tr><th>Airline</th><td>{{ s.airline or '' }}</td>
+      <th>Flight</th><td>{{ s.flight_no or '' }}</td></tr>
+  {% endif %}
+  <tr><th>Clearing agent</th><td>{{ s.clearing_agent or '' }}</td>
+      <th>Branch</th><td>{{ s.branch_name }}</td></tr>
+  <tr><th>GD number</th><td>{{ s.gd_number or '' }}</td>
+      <th>BE number</th><td>{{ s.be_no or '' }}</td></tr>
+  <tr><th>Packages</th><td>{{ s.total_packages or '' }} {{ s.package_type or '' }}</td>
+      <th>Weight (gross / net kg)</th><td>{{ s.gross_weight_kg or '' }} / {{ s.net_weight_kg or '' }}</td></tr>
+  <tr><th>Volume (CBM)</th><td>{{ s.volume_cbm or '' }}</td>
+      <th>Chargeable</th><td>{% if s.charge_unit == 'container' %}{{ s.containers }} container(s)
+          {% elif s.chargeable_qty %}{{ s.chargeable_qty|round(2) }} {{ s.charge_unit }}{% endif %}</td></tr>
+  <tr><th>Customer ref.</th><td>{{ s.customer_reference_no or '' }}</td>
+      <th>Shipment order</th><td>{{ s.shipment_order_no or '' }}</td></tr>
+</table>
+
+<h2>Status history</h2>
+<table>
+  <tr><th>When</th><th>From</th><th>To</th><th>Changed by</th></tr>
+  {% for l in log %}
+  <tr>
+    <td>{{ l.changed_on.strftime('%Y-%m-%d %H:%M') }}</td>
+    <td>{{ l.from_status or '' }}</td><td>{{ l.to_status }}</td><td>{{ l.changed_by }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">No status changes recorded yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

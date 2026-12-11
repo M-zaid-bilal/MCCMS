@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Shipments{% endblock %}
+
+{% block content %}
+<h1>Shipments</h1>
+
+<form method="get" class="filters">
+  <input type="text" name="q" value="{{ q }}" placeholder="Job no. or customer">
+  <select name="status">
+    <option value="">All statuses</option>
+    {% for st in statuses %}
+      <option value="{{ st.status }}" {% if st.status == status %}selected{% endif %}>{{ st.status }}</option>
+    {% endfor %}
+  </select>
+  <select name="direction">
+    <option value="">Import and Export</option>
+    <option value="Import" {% if direction == 'Import' %}selected{% endif %}>Import</option>
+    <option value="Export" {% if direction == 'Export' %}selected{% endif %}>Export</option>
+  </select>
+  <button type="submit">Filter</button>
+  <a href="{{ url_for('shipments.list_shipments') }}">Clear</a>
+</form>
+
+<p>{{ shipments|length }} shipment(s)</p>
+
+<table>
+  <tr>
+    <th>Job no.</th><th>Customer</th><th>Direction</th><th>Mode</th>
+    <th>Status</th><th>ETA</th><th>CSM</th>
+  </tr>
+  {% for s in shipments %}
+  <tr>
+    <td><a href="{{ url_for('shipments.detail', shipment_id=s.shipment_id) }}">{{ s.job_no }}</a></td>
+    <td>{{ s.customer }}</td>
+    <td>{{ s.direction }}</td>
+    <td>{{ s.mode }}{% if s.load_type %} ({{ s.load_type }}){% endif %}</td>
+    <td>{{ s.status }}</td>
+    <td>{{ s.eta or '' }}</td>
+    <td>{{ s.csm }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7">No shipments match.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
